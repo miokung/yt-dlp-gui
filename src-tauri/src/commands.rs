@@ -1,0 +1,138 @@
+//! Tauri commands called from the UI. Thin wrappers around `Core`.
+//! All are async so blocking work (killing processes) never freezes the window.
+
+use crate::binaries;
+use crate::proc;
+use crate::queue::{Core, Item};
+use crate::settings::{Preset, Settings};
+use serde::Serialize;
+use std::sync::Arc;
+use tauri::State;
+use tauri_plugin_opener::OpenerExt;
+
+type CoreState<'a> = State<'a, Arc<Core>>;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    items: Vec<Item>,
+    settings: Settings,
+    binaries_ready: bool,
+}
+
+#[tauri::command]
+pub async fn get_snapshot(core: CoreState<'_>) -> Result<Snapshot, String> {
+    Ok(Snapshot {
+        items: core.items(),
+        settings: core.settings(),
+        binaries_ready: core.binaries_ready(),
+    })
+}
+
+#[tauri::command]
+pub async fn add_urls(
+    core: CoreState<'_>,
+    urls: Vec<String>,
+    folder: String,
+    preset: Preset,
+) -> Result<(), String> {
+    core.inner().add_urls(urls, folder, preset);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_items(core: CoreState<'_>, ids: Vec<String>) -> Result<(), String> {
+    core.inner().remove(&ids);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clear_finished(core: CoreState<'_>) -> Result<(), String> {
+    core.clear_finished();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn reorder(core: CoreState<'_>, ids: Vec<String>) -> Result<(), String> {
+    core.inner().reorder(&ids);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_items(core: CoreState<'_>, ids: Vec<String>) -> Result<(), String> {
+    core.inner().start(&ids);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pause_items(core: CoreState<'_>, ids: Vec<String>) -> Result<(), String> {
+    core.pause(&ids);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_all(core: CoreState<'_>) -> Result<(), String> {
+    core.inner().start_all();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pause_all(core: CoreState<'_>) -> Result<(), String> {
+    core.pause_all();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn save_settings(core: CoreState<'_>, settings: Settings) -> Result<Settings, String> {
+    Ok(core.inner().save_settings(settings))
+}
+
+#[tauri::command]
+pub async fn install_binaries(core: CoreState<'_>) -> Result<(), String> {
+    binaries::install(core.inner().clone()).await
+}
+
+#[tauri::command]
+pub async fn ytdlp_version(core: CoreState<'_>) -> Result<String, String> {
+    let out = proc::command(&core.paths.ytdlp())
+        .arg("--version")
+        .output()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Runs `yt-dlp -U`. Refuses while downloads run because Windows locks the exe.
+#[tauri::command]
+pub async fn update_ytdlp(core: CoreState<'_>) -> Result<String, String> {
+    if core.running_count() > 0 {
+        return Err("busy".into());
+    }
+    let out = proc::command(&core.paths.ytdlp())
+        .arg("-U")
+        .output()
+        .await
+        .map_err(|e| e.to_string())?;
+    let text = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok(text.trim().to_string())
+}
+
+#[tauri::command]
+pub async fn open_folder(core: CoreState<'_>, path: String) -> Result<(), String> {
+    core.app
+        .opener()
+        .open_path(path, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn reveal_file(core: CoreState<'_>, path: String) -> Result<(), String> {
+    core.app
+        .opener()
+        .reveal_item_in_dir(path)
+        .map_err(|e| e.to_string())
+}

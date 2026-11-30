@@ -1,0 +1,70 @@
+use serde::{Deserialize, Serialize};
+
+/// Quality preset chosen when a URL is added to the queue.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Preset {
+    #[default]
+    Best,
+    P1080,
+    P720,
+    Mp3,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    /// UI language: "th" or "en".
+    pub language: String,
+    /// Folder used for new items. Filled with the user's Downloads folder on first run.
+    pub default_folder: String,
+    /// Last preset picked in the UI.
+    pub preset: Preset,
+    /// Download and embed subtitles for new items.
+    pub subtitles: bool,
+    /// Comma separated subtitle languages passed to `--sub-langs`.
+    pub sub_langs: String,
+    /// How many downloads run at the same time (1-3).
+    pub max_concurrent: u8,
+    /// Show a Windows notification when a download finishes.
+    pub notify: bool,
+    /// Fill the URL box from the clipboard when the window gets focus.
+    pub watch_clipboard: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: "th".into(),
+            default_folder: String::new(),
+            preset: Preset::Best,
+            subtitles: false,
+            sub_langs: "th,en".into(),
+            max_concurrent: 1,
+            notify: true,
+            watch_clipboard: true,
+        }
+    }
+}
+
+impl Settings {
+    /// Clamp values the UI could send out of range.
+    pub fn normalized(mut self) -> Self {
+        self.max_concurrent = self.max_concurrent.clamp(1, 3);
+        if self.language != "en" {
+            self.language = "th".into();
+        }
+        let langs: Vec<&str> = self
+            .sub_langs
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        self.sub_langs = if langs.is_empty() {
+            "th,en".into()
+        } else {
+            langs.join(",")
+        };
+        self
+    }
+}
