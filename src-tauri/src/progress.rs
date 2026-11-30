@@ -63,6 +63,12 @@ pub struct Entry {
     pub url: String,
     pub title: String,
     pub thumbnail: Option<String>,
+    /// The entry is itself a playlist (e.g. a channel's Videos tab) and must be expanded again.
+    pub nested: bool,
+}
+
+fn is_nested_playlist(e: &Value) -> bool {
+    e["_type"] == "playlist" || e["ie_key"].as_str().is_some_and(|k| k.ends_with("Tab"))
 }
 
 fn thumbnail_of(v: &Value) -> Option<String> {
@@ -85,7 +91,12 @@ pub fn parse_info(original_url: &str, v: &Value) -> Result<Vec<Entry>, String> {
                     .filter_map(|e| {
                         let url = e["url"].as_str().or(e["webpage_url"].as_str())?.to_string();
                         let title = e["title"].as_str().map(String::from).unwrap_or_else(|| url.clone());
-                        Some(Entry { url, title, thumbnail: thumbnail_of(e) })
+                        Some(Entry {
+                            url,
+                            title,
+                            thumbnail: thumbnail_of(e),
+                            nested: is_nested_playlist(e),
+                        })
                     })
                     .collect()
             })
@@ -99,13 +110,30 @@ pub fn parse_info(original_url: &str, v: &Value) -> Result<Vec<Entry>, String> {
         url: original_url.to_string(),
         title: v["title"].as_str().unwrap_or(original_url).to_string(),
         thumbnail: thumbnail_of(v),
+        nested: false,
     }])
 }
 
+/// The text to classify: the `ERROR:` lines only, so an earlier harmless
+/// warning (for example a timed-out retry) cannot make a permanent failure look
+/// like a network one. Falls back to everything when yt-dlp printed no error.
+pub fn error_text(stderr_lines: &[String]) -> String {
+    let errors: Vec<&str> = stderr_lines
+        .iter()
+        .filter(|l| l.contains("ERROR:"))
+        .map(String::as_str)
+        .collect();
+    if errors.is_empty() {
+        stderr_lines.join("\n")
+    } else {
+        errors.join("\n")
+    }
+}
+
 /// True when the failure looks like a dropped connection, so it is worth retrying later.
-pub fn is_network_error(stderr: &str) -> bool {
-    let s = stderr.to_lowercase();
-    const PERMANENT: [&str; 7] = [
+pub fn is_network_error(error_text: &str) -> bool {
+    let s = error_text.to_lowercase();
+    const PERMANENT: [&str; 8] = [
         "video unavailable",
         "private video",
         "unsupported url",
@@ -113,11 +141,19 @@ pub fn is_network_error(stderr: &str) -> bool {
         "has been removed",
         "copyright",
         "members-only",
+        "requested format is not available",
     ];
     if PERMANENT.iter().any(|p| s.contains(p)) {
         return false;
     }
-    const NETWORK: [&str; 14] = [
+    // HTTP 4xx means the request itself is wrong, except timeout and rate limit.
+    if s.contains("http error 4") && !s.contains("http error 408") && !s.contains("http error 429")
+    {
+        return false;
+    }
+    const NETWORK: [&str; 16] = [
+        "http error 429",
+        "http error 408",
         "timed out",
         "timeout",
         "connection",
@@ -191,6 +227,34 @@ mod tests {
         assert!(is_network_error("ERROR: [download] Got error: The read operation timed out"));
         assert!(!is_network_error("ERROR: [youtube] abc: Video unavailable"));
         assert!(!is_network_error("ERROR: Unsupported URL: https://example.com"));
+        assert!(!is_network_error("ERROR: Unable to download webpage: HTTP Error 404: Not Found"));
+        assert!(is_network_error("ERROR: Unable to download webpage: HTTP Error 429: Too Many Requests"));
+        assert!(is_network_error("ERROR: Unable to download webpage: HTTP Error 503"));
+    }
+
+    #[test]
+    fn warnings_do_not_count_as_the_error() {
+        let lines = vec![
+            "WARNING: [youtube] Read timed out, retrying".to_string(),
+            "ERROR: [youtube] abc: Requested format is not available".to_string(),
+        ];
+        assert!(!is_network_error(&error_text(&lines)));
+        let no_error = vec!["something connection reset".to_string()];
+        assert!(is_network_error(&error_text(&no_error)));
+    }
+
+    #[test]
+    fn marks_nested_playlists() {
+        let v = serde_json::json!({
+            "_type": "playlist",
+            "entries": [
+                {"url": "https://y/@c/videos", "ie_key": "YoutubeTab", "_type": "url"},
+                {"url": "https://y/watch?v=1", "ie_key": "Youtube", "_type": "url"}
+            ]
+        });
+        let e = parse_info("https://y/@c", &v).unwrap();
+        assert!(e[0].nested);
+        assert!(!e[1].nested);
     }
 
     #[test]

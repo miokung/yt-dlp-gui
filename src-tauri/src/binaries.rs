@@ -41,6 +41,8 @@ pub async fn install(core: Arc<Core>) -> Result<(), String> {
     let client = reqwest::Client::builder()
         .user_agent("yt-dlp-gui")
         .connect_timeout(Duration::from_secs(30))
+        // Fail instead of hanging forever when the download stalls.
+        .read_timeout(Duration::from_secs(60))
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -49,7 +51,7 @@ pub async fn install(core: Arc<Core>) -> Result<(), String> {
         download(&core, &client, YTDLP_URL, &ytdlp, "yt-dlp").await?;
     }
 
-    if !core.paths.ffmpeg().is_file() {
+    if !core.paths.ffmpeg().is_file() || !core.paths.ffprobe().is_file() {
         let zip_path = core.paths.tmp.join("ffmpeg.zip");
         download(&core, &client, FFMPEG_URL, &zip_path, "ffmpeg").await?;
         emit(&core, "ffmpeg", "extract", 0, None);

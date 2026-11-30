@@ -14,18 +14,37 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 const FETCH_TIMEOUT: Duration = Duration::from_secs(180);
 
 pub async fn fetch_info(core: Arc<Core>, id: String, url: String) {
+    // Limit parallel lookups so pasting 50 links does not start 50 yt-dlp processes.
+    let _permit = core.fetch_slots.acquire().await;
+    if !core.still_fetching(&id) {
+        core.forget_fetch(&id); // paused or removed while waiting for a slot
+        return;
+    }
     let result = fetch(&core, &url).await;
     core.apply_fetch(&id, result);
+    // Nested playlists (channel tabs) came back as new `Fetching` items.
+    core.kick_fetches();
     core.schedule();
 }
 
 async fn fetch(core: &Core, url: &str) -> Result<Vec<Entry>, String> {
     let mut cmd = proc::command(&core.paths.ytdlp());
-    cmd.args(ytdlp_args::info_args(url));
-    let output = tokio::time::timeout(FETCH_TIMEOUT, cmd.output())
-        .await
-        .map_err(|_| "Timed out while reading video info".to_string())?
-        .map_err(|e| format!("Cannot start yt-dlp: {e}"))?;
+    cmd.args(ytdlp_args::info_args(url))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let child = cmd.spawn().map_err(|e| format!("Cannot start yt-dlp: {e}"))?;
+    proc::tie_to_app(&child);
+    let pid = child.id();
+    let output = match tokio::time::timeout(FETCH_TIMEOUT, child.wait_with_output()).await {
+        Ok(result) => result.map_err(|e| e.to_string())?,
+        Err(_) => {
+            // kill_on_drop only stops the launcher, so kill the whole tree.
+            if let Some(pid) = pid {
+                kill(pid).await;
+            }
+            return Err("Timed out while reading video info".into());
+        }
+    };
     if !output.status.success() {
         let lines: Vec<String> = String::from_utf8_lossy(&output.stderr)
             .lines()
@@ -94,6 +113,7 @@ async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
         }
     };
 
+    proc::tie_to_app(&child);
     // Register the pid first, then check the flag: a pause that raced us is never lost.
     if let Some(pid) = child.id() {
         core.set_pid(&job.id, pid);
@@ -132,7 +152,7 @@ async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
         Ok(s) if s.success() => Outcome::Success,
         Ok(s) => Outcome::Failed {
             message: progress::error_summary(&err_lines, s.code()),
-            network: progress::is_network_error(&err_lines.join("\n")),
+            network: progress::is_network_error(&progress::error_text(&err_lines)),
         },
         Err(e) => Outcome::Failed {
             message: e.to_string(),

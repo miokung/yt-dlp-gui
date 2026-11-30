@@ -23,12 +23,18 @@ pub fn download_args(
 
     push(&["--ignore-config", "--no-playlist", "--continue", "--no-mtime"]);
     push(&["-P", folder, "-o", "%(title).150B [%(id)s].%(ext)s", "--windows-filenames"]);
-    // Keep retrying while the connection is down; the .part file lets us resume later.
+    // Short in-process retries with backoff. If they run out, yt-dlp exits and the
+    // app's own retry restarts it, which also re-extracts expired media URLs.
+    // The .part file lets every restart resume.
     push(&[
         "--retries",
-        "infinite",
+        "10",
         "--fragment-retries",
-        "infinite",
+        "10",
+        "--retry-sleep",
+        "exp=1:30",
+        "--retry-sleep",
+        "fragment:exp=1:30",
         "--socket-timeout",
         "30",
     ]);
@@ -113,8 +119,9 @@ mod tests {
     fn resume_and_retry_flags_present() {
         let a = args(Preset::Best, None);
         assert!(a.contains(&"--continue".to_string()));
-        assert!(has_pair(&a, "--retries", "infinite"));
-        assert!(has_pair(&a, "--fragment-retries", "infinite"));
+        assert!(has_pair(&a, "--retries", "10"));
+        assert!(has_pair(&a, "--fragment-retries", "10"));
+        assert!(has_pair(&a, "--retry-sleep", "fragment:exp=1:30"));
         assert!(has_pair(&a, "-P", "C:\\Downloads"));
         assert!(has_pair(&a, "--ffmpeg-location", "C:\\bin"));
     }

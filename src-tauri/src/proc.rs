@@ -1,4 +1,5 @@
-//! Process helpers: spawn without a console window and kill a whole process tree.
+//! Process helpers: spawn without a console window, tie children to the app's
+//! lifetime, and kill a whole process tree.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -16,6 +17,66 @@ pub fn command(program: &Path) -> tokio::process::Command {
         .stdin(Stdio::null())
         .kill_on_drop(true);
     c
+}
+
+/// Puts a freshly spawned child into a job object that Windows kills when this
+/// app exits for any reason (crash, Task Manager, logoff). Grandchildren such as
+/// yt-dlp's Python process and ffmpeg join the job automatically.
+pub fn tie_to_app(child: &tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(handle) = child.raw_handle() {
+        job::assign(handle);
+    }
+    #[cfg(not(windows))]
+    let _ = child;
+}
+
+#[cfg(windows)]
+mod job {
+    use std::ffi::c_void;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    };
+
+    struct Job(*mut c_void);
+    // The handle is only passed to thread-safe Win32 calls.
+    unsafe impl Send for Job {}
+    unsafe impl Sync for Job {}
+
+    static JOB: OnceLock<Option<Job>> = OnceLock::new();
+
+    fn handle() -> Option<*mut c_void> {
+        JOB.get_or_init(|| unsafe {
+            let h = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if h.is_null() {
+                return None;
+            }
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok = SetInformationJobObject(
+                h,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const c_void,
+                std::mem::size_of_val(&info) as u32,
+            );
+            // The handle is never closed: the OS closes it when the app exits,
+            // which is what triggers the kill.
+            (ok != 0).then_some(Job(h))
+        })
+        .as_ref()
+        .map(|j| j.0)
+    }
+
+    pub fn assign(process: *mut c_void) {
+        if let Some(job) = handle() {
+            unsafe {
+                AssignProcessToJobObject(job, process);
+            }
+        }
+    }
 }
 
 /// Kills the process and its children (yt-dlp starts ffmpeg as a child).

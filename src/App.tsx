@@ -18,17 +18,20 @@ export default function App() {
   const lastClipboard = useRef<string>("");
 
   useEffect(() => {
-    api.snapshot().then((s) => {
-      setItems(s.items);
-      setSettings(s.settings);
-      setBinariesReady(s.binariesReady);
-    });
+    // Listen first, then read the snapshot, so no update falls in between.
     const unlisten = [
       events.onQueue(setItems),
       events.onProgress((p) =>
         setItems((prev) => prev.map((it) => (it.id === p.id ? { ...it, ...p } : it))),
       ),
     ];
+    Promise.all(unlisten)
+      .then(() => api.snapshot())
+      .then((s) => {
+        setItems(s.items);
+        setSettings(s.settings);
+        setBinariesReady(s.binariesReady);
+      });
     return () => unlisten.forEach((u) => u.then((f) => f()));
   }, []);
 

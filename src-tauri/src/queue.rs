@@ -135,6 +135,9 @@ impl Paths {
     pub fn ffmpeg(&self) -> PathBuf {
         self.bin.join(exe("ffmpeg"))
     }
+    pub fn ffprobe(&self) -> PathBuf {
+        self.bin.join(exe("ffprobe"))
+    }
 }
 
 /// One download that the scheduler handed to a worker.
@@ -163,11 +166,17 @@ struct Inner {
     settings: Settings,
     running: HashMap<String, Running>,
     fetching: HashSet<String>,
+    /// `yt-dlp -U` is replacing the exe; start nothing until it finishes.
+    updating: bool,
 }
+
+/// How many metadata lookups may run at once.
+const FETCH_SLOTS: usize = 3;
 
 pub struct Core {
     pub app: AppHandle,
     pub paths: Paths,
+    pub fetch_slots: tokio::sync::Semaphore,
     inner: Mutex<Inner>,
 }
 
@@ -224,11 +233,13 @@ impl Core {
         Ok(Arc::new(Self {
             app,
             paths,
+            fetch_slots: tokio::sync::Semaphore::new(FETCH_SLOTS),
             inner: Mutex::new(Inner {
                 items,
                 settings,
                 running: HashMap::new(),
                 fetching: HashSet::new(),
+                updating: false,
             }),
         }))
     }
@@ -248,7 +259,35 @@ impl Core {
     }
 
     pub fn binaries_ready(&self) -> bool {
-        self.paths.ytdlp().is_file() && self.paths.ffmpeg().is_file()
+        self.paths.ytdlp().is_file() && self.paths.ffmpeg().is_file() && self.paths.ffprobe().is_file()
+    }
+
+    /// Block new processes while `yt-dlp -U` replaces the exe.
+    /// Refuses while anything is downloading or fetching, because Windows locks the exe.
+    pub fn begin_update(&self) -> Result<(), String> {
+        let mut g = self.lock();
+        if !g.running.is_empty() || !g.fetching.is_empty() || g.updating {
+            return Err("busy".into());
+        }
+        g.updating = true;
+        Ok(())
+    }
+
+    pub fn end_update(self: &Arc<Self>) {
+        self.lock().updating = false;
+        self.kick_fetches();
+        self.schedule();
+    }
+
+    pub fn still_fetching(&self, id: &str) -> bool {
+        self.lock()
+            .items
+            .iter()
+            .any(|i| i.id == id && i.status == Status::Fetching)
+    }
+
+    pub fn forget_fetch(&self, id: &str) {
+        self.lock().fetching.remove(id);
     }
 
     pub fn items(&self) -> Vec<Item> {
@@ -257,10 +296,6 @@ impl Core {
 
     pub fn settings(&self) -> Settings {
         self.lock().settings.clone()
-    }
-
-    pub fn running_count(&self) -> usize {
-        self.lock().running.len()
     }
 
     pub fn on_startup(self: &Arc<Self>) {
@@ -306,6 +341,9 @@ impl Core {
         }
         let todo: Vec<(String, String)> = {
             let mut g = self.lock();
+            if g.updating {
+                return;
+            }
             let todo: Vec<(String, String)> = g
                 .items
                 .iter()
@@ -344,10 +382,16 @@ impl Core {
                             it.id = new_id();
                         }
                         it.url = e.url;
-                        it.title = Some(e.title);
                         it.thumbnail = e.thumbnail;
-                        it.status = Status::Queued;
                         it.error = None;
+                        if e.nested {
+                            // A channel tab or similar: look it up again to get its videos.
+                            it.title = None;
+                            it.status = Status::Fetching;
+                        } else {
+                            it.title = Some(e.title);
+                            it.status = Status::Queued;
+                        }
                         it
                     })
                     .collect();
@@ -369,10 +413,19 @@ impl Core {
         }
         let jobs = {
             let mut g = self.lock();
+            if g.updating {
+                return;
+            }
             let max = g.settings.max_concurrent.clamp(1, 3) as usize;
             let sub_langs = g.settings.sub_langs.clone();
             let mut jobs = Vec::new();
             let Inner { items, running, .. } = &mut *g;
+            // Two processes on the same URL and folder would write the same .part file.
+            let mut busy: HashSet<(String, String)> = items
+                .iter()
+                .filter(|i| running.contains_key(&i.id))
+                .map(|i| (i.url.clone(), i.folder.clone()))
+                .collect();
             for it in items.iter_mut() {
                 if running.len() >= max {
                     break;
@@ -380,6 +433,9 @@ impl Core {
                 // An item still in `running` has a process that has not exited yet.
                 if it.status != Status::Queued || running.contains_key(&it.id) {
                     continue;
+                }
+                if !busy.insert((it.url.clone(), it.folder.clone())) {
+                    continue; // starts after the duplicate finishes
                 }
                 it.status = Status::Downloading;
                 it.error = None;
@@ -597,7 +653,11 @@ impl Core {
             for it in items.iter_mut().filter(|i| ids.contains(&i.id)) {
                 if matches!(
                     it.status,
-                    Status::Queued | Status::Downloading | Status::Processing | Status::Retrying
+                    Status::Fetching
+                        | Status::Queued
+                        | Status::Downloading
+                        | Status::Processing
+                        | Status::Retrying
                 ) {
                     it.status = Status::Paused;
                     it.clear_live_stats();
