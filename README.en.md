@@ -25,7 +25,7 @@ Paste a link, add it to the queue, and wait. No command line needed.
 
 ## Install
 
-1. Download `yt-dlp GUI_x.y.z_x64-setup.exe` from the [Releases](../../releases) page
+1. Download `yt-dlp-GUI_x.y.z_x64-setup.exe` from the [Releases](../../releases) page
 2. Run the installer. If Windows SmartScreen warns you, click **More info → Run anyway**
    (the app is not code-signed yet)
 3. On first launch, click **Download** to fetch yt-dlp and FFmpeg (about 100 MB, once)

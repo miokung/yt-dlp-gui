@@ -25,7 +25,7 @@
 
 ## ติดตั้ง
 
-1. ดาวน์โหลดไฟล์ `yt-dlp GUI_x.y.z_x64-setup.exe` จากหน้า [Releases](../../releases)
+1. ดาวน์โหลดไฟล์ `yt-dlp-GUI_x.y.z_x64-setup.exe` จากหน้า [Releases](../../releases)
 2. เปิดไฟล์เพื่อติดตั้ง ถ้า Windows SmartScreen เตือน ให้กด **More info → Run anyway**
    (แอพยังไม่ได้ sign ด้วย code signing certificate)
 3. เปิดแอพครั้งแรก กด **ดาวน์โหลด** เพื่อโหลด yt-dlp และ FFmpeg (ราว 100 MB ครั้งเดียว)
