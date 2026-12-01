@@ -53,10 +53,12 @@ pub fn download_args(
     ]);
     push(&["--print-to-file", "after_move:%(filepath)s", &*path_file]);
 
+    // H.264 + AAC plays everywhere; AV1 and Opus in mp4 fail on older players and TVs.
+    // Other codecs are still used when a site has nothing else.
     match preset {
-        Preset::Best => push(&["-S", "ext:mp4:m4a", "--merge-output-format", "mp4"]),
-        Preset::P1080 => push(&["-S", "res:1080,ext:mp4:m4a", "--merge-output-format", "mp4"]),
-        Preset::P720 => push(&["-S", "res:720,ext:mp4:m4a", "--merge-output-format", "mp4"]),
+        Preset::Best => push(&["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
+        Preset::P1080 => push(&["-S", "res:1080,vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
+        Preset::P720 => push(&["-S", "res:720,vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
         Preset::Mp3 => push(&["-x", "--audio-format", "mp3", "--audio-quality", "0"]),
     }
 
@@ -128,9 +130,9 @@ mod tests {
 
     #[test]
     fn presets_map_to_format_sort() {
-        assert!(has_pair(&args(Preset::Best, None), "-S", "ext:mp4:m4a"));
-        assert!(has_pair(&args(Preset::P1080, None), "-S", "res:1080,ext:mp4:m4a"));
-        assert!(has_pair(&args(Preset::P720, None), "-S", "res:720,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::Best, None), "-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::P1080, None), "-S", "res:1080,vcodec:h264,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::P720, None), "-S", "res:720,vcodec:h264,acodec:aac,ext:mp4:m4a"));
         let mp3 = args(Preset::Mp3, None);
         assert!(mp3.contains(&"-x".to_string()));
         assert!(has_pair(&mp3, "--audio-format", "mp3"));
