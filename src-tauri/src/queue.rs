@@ -198,7 +198,10 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
 
 impl Core {
     pub fn load(app: AppHandle) -> Result<Arc<Self>, String> {
-        let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let data = match crate::portable::data_dir() {
+            Some(dir) => dir,
+            None => app.path().app_data_dir().map_err(|e| e.to_string())?,
+        };
         let paths = Paths {
             bin: data.join("bin"),
             tmp: data.join("tmp"),

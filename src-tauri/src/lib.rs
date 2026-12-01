@@ -1,6 +1,7 @@
 mod binaries;
 mod commands;
 mod downloader;
+mod portable;
 mod proc;
 mod progress;
 mod queue;
@@ -12,6 +13,12 @@ use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Must run before the webview starts: keeps the WebView2 profile out of
+    // %LOCALAPPDATA% in portable mode.
+    if let Some(data) = portable::data_dir() {
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", data.join("webview"));
+    }
+
     let app = tauri::Builder::default()
         // Must be first: a second launch would run the same queue twice.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {

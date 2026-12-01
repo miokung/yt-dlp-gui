@@ -25,11 +25,24 @@
 
 ## ติดตั้ง
 
-1. ดาวน์โหลดไฟล์ `yt-dlp-GUI_x.y.z_x64-setup.exe` จากหน้า [Releases](../../releases)
-2. เปิดไฟล์เพื่อติดตั้ง ถ้า Windows เตือน ดูหัวข้อ [Windows บล็อกไฟล์ติดตั้ง](#windows-บล็อกไฟล์ติดตั้ง) ด้านล่าง
-3. เปิดแอพครั้งแรก กด **ดาวน์โหลด** เพื่อโหลด yt-dlp และ FFmpeg (ราว 100 MB ครั้งเดียว)
+มี 2 แบบให้เลือกในหน้า [Releases](../../releases) ทั้งคู่เป็น 64-bit (x64)
 
-ต้องใช้ Windows 10 หรือ 11 (64-bit)
+**แบบติดตั้ง** — `yt-dlp-GUI_x.y.z_x64-setup.exe` (ราว 3 MB)
+
+1. เปิดไฟล์เพื่อติดตั้ง Windows จะถามสิทธิ์ผู้ดูแลระบบ เพราะแอพติดตั้งลง `C:\Program Files\yt-dlp GUI`
+   ถ้า Windows เตือน ดูหัวข้อ [Windows บล็อกไฟล์ติดตั้ง](#windows-บล็อกไฟล์ติดตั้ง) ด้านล่าง
+2. เปิดแอพครั้งแรก กด **ดาวน์โหลด** เพื่อโหลด yt-dlp และ FFmpeg (ราว 100 MB ครั้งเดียว)
+
+รุ่นก่อน 0.2.0 ติดตั้งแยกตามผู้ใช้ ตัวติดตั้งรุ่นใหม่จะถอนรุ่นเก่าออกให้เอง คิวและการตั้งค่ายังอยู่
+
+**แบบ portable** — `yt-dlp-GUI_x.y.z_x64-portable.zip` (ราว 155 MB)
+
+1. แตก zip ไปไว้ที่ไหนก็ได้ที่เขียนไฟล์ได้ เช่น Desktop หรือ USB drive (ไม่ใช่ Program Files)
+2. เปิด `yt-dlp-GUI.exe` ใช้ได้ทันที มี yt-dlp และ FFmpeg มาให้แล้ว ไม่ต้องติดตั้งและไม่ต้องโหลดเพิ่ม
+
+ทุกอย่างเก็บในโฟลเดอร์ `data` ข้างตัวแอพ อย่าลบไฟล์ `portable.txt` เพราะแอพใช้ไฟล์นี้เพื่อรู้ว่าเป็นแบบ portable
+
+ต้องใช้ Windows 10 หรือ 11 (64-bit) ที่มี Microsoft Edge WebView2 Runtime (Windows 11 มีมาให้แล้ว)
 
 ### Windows บล็อกไฟล์ติดตั้ง
 
@@ -63,7 +76,10 @@ Windows SmartScreen จึงขึ้นหน้าจอสีฟ้า "Wind
 
 ## ไฟล์ของแอพเก็บที่ไหน
 
-`%APPDATA%\io.github.ytdlpgui\`
+- แบบติดตั้ง: `%APPDATA%\io.github.ytdlpgui\`
+- แบบ portable: โฟลเดอร์ `data\` ข้าง `yt-dlp-GUI.exe`
+
+ข้างในมี:
 
 - `bin\` — yt-dlp.exe, ffmpeg.exe, ffprobe.exe
 - `queue.json` — คิวดาวน์โหลด
@@ -85,6 +101,14 @@ npm run tauri build    # สร้างตัวติดตั้ง .exe
 ```
 
 ตัวติดตั้งอยู่ที่ `src-tauri/target/release/bundle/nsis/`
+
+สร้าง portable zip (รันหลัง `npm run tauri build` สคริปต์จะโหลด yt-dlp และ FFmpeg มาใส่ให้):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-portable.ps1
+```
+
+ไฟล์ zip อยู่ที่ `src-tauri/target/release/bundle/portable/`
 
 รัน test ของส่วน Rust:
 
@@ -111,6 +135,8 @@ cargo test
 - **[dnd kit](https://dndkit.com/)** — ระบบลากสลับคิว
 
 yt-dlp และ FFmpeg ไม่ได้แนบมากับตัวติดตั้ง แอพดาวน์โหลดจาก GitHub Releases ทางการตอนเปิดใช้ครั้งแรก
+แบบ portable แนบไฟล์ทางการของทั้งสองโปรเจกต์มาโดยไม่แก้ไข FFmpeg build นี้ใช้ license GPL v3
+ดูรายละเอียดและที่มาของ source ได้ใน `THIRD-PARTY-NOTICES.txt` ใน zip
 
 ## ข้อควรรู้
 

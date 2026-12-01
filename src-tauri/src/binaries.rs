@@ -1,5 +1,6 @@
 //! Downloads yt-dlp and ffmpeg into the app data folder on first run.
 //! They live outside Program Files so `yt-dlp -U` can update itself.
+//! The portable zip ships them already, so this step is skipped there.
 
 use crate::queue::Core;
 use futures_util::StreamExt;

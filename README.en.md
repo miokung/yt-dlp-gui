@@ -25,11 +25,24 @@ Paste a link, add it to the queue, and wait. No command line needed.
 
 ## Install
 
-1. Download `yt-dlp-GUI_x.y.z_x64-setup.exe` from the [Releases](../../releases) page
-2. Run the installer. If Windows warns you, see [Windows blocks the installer](#windows-blocks-the-installer) below
-3. On first launch, click **Download** to fetch yt-dlp and FFmpeg (about 100 MB, once)
+The [Releases](../../releases) page has two downloads. Both are 64-bit (x64).
 
-Requires Windows 10 or 11 (64-bit).
+**Installer** — `yt-dlp-GUI_x.y.z_x64-setup.exe` (about 3 MB)
+
+1. Run the installer. Windows asks for administrator rights because the app installs to `C:\Program Files\yt-dlp GUI`.
+   If Windows warns you, see [Windows blocks the installer](#windows-blocks-the-installer) below
+2. On first launch, click **Download** to fetch yt-dlp and FFmpeg (about 100 MB, once)
+
+Versions before 0.2.0 installed per user. The new installer removes that copy for you; your queue and settings are kept.
+
+**Portable** — `yt-dlp-GUI_x.y.z_x64-portable.zip` (about 155 MB)
+
+1. Extract the zip anywhere you can write to, such as the Desktop or a USB drive (not Program Files)
+2. Run `yt-dlp-GUI.exe`. yt-dlp and FFmpeg are included, so there is nothing to install or download
+
+Everything is kept in the `data` folder next to the app. Do not delete `portable.txt`; the app uses it to know it is portable.
+
+Requires Windows 10 or 11 (64-bit) with the Microsoft Edge WebView2 Runtime (included in Windows 11).
 
 ### Windows blocks the installer
 
@@ -63,7 +76,10 @@ If a site stops working, try **Settings → Update yt-dlp** first. Video sites c
 
 ## Where the app keeps its files
 
-`%APPDATA%\io.github.ytdlpgui\`
+- Installed: `%APPDATA%\io.github.ytdlpgui\`
+- Portable: the `data\` folder next to `yt-dlp-GUI.exe`
+
+Inside:
 
 - `bin\` — yt-dlp.exe, ffmpeg.exe, ffprobe.exe
 - `queue.json` — the download queue
@@ -85,6 +101,14 @@ npm run tauri build    # build the .exe installer
 ```
 
 The installer is written to `src-tauri/target/release/bundle/nsis/`.
+
+Build the portable zip (run it after `npm run tauri build`; the script downloads yt-dlp and FFmpeg and adds them):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-portable.ps1
+```
+
+The zip is written to `src-tauri/target/release/bundle/portable/`.
 
 Run the Rust tests:
 
@@ -111,6 +135,8 @@ This app exists thanks to these open source projects:
 - **[dnd kit](https://dndkit.com/)** — drag-and-drop queue
 
 yt-dlp and FFmpeg are not bundled with the installer. The app downloads them from their official GitHub releases on first launch.
+The portable zip includes the unmodified official files from both projects. This FFmpeg build is licensed under the GPL v3;
+see `THIRD-PARTY-NOTICES.txt` in the zip for details and where to get the source.
 
 ## Notes
 
