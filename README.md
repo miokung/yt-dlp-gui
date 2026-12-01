@@ -26,11 +26,30 @@
 ## ติดตั้ง
 
 1. ดาวน์โหลดไฟล์ `yt-dlp-GUI_x.y.z_x64-setup.exe` จากหน้า [Releases](../../releases)
-2. เปิดไฟล์เพื่อติดตั้ง ถ้า Windows SmartScreen เตือน ให้กด **More info → Run anyway**
-   (แอพยังไม่ได้ sign ด้วย code signing certificate)
+2. เปิดไฟล์เพื่อติดตั้ง ถ้า Windows เตือน ดูหัวข้อ [Windows บล็อกไฟล์ติดตั้ง](#windows-บล็อกไฟล์ติดตั้ง) ด้านล่าง
 3. เปิดแอพครั้งแรก กด **ดาวน์โหลด** เพื่อโหลด yt-dlp และ FFmpeg (ราว 100 MB ครั้งเดียว)
 
 ต้องใช้ Windows 10 หรือ 11 (64-bit)
+
+### Windows บล็อกไฟล์ติดตั้ง
+
+ไฟล์ติดตั้งยังไม่ได้ sign ด้วย code signing certificate และยังมีคนโหลดไม่มาก
+Windows SmartScreen จึงขึ้นหน้าจอสีฟ้า "Windows protected your PC" ตอนเปิดครั้งแรก
+ไฟล์ไม่มีอันตราย โค้ดทั้งหมดอยู่ใน repo นี้ และเทียบ SHA-256 กับหน้า Releases ได้
+
+เลือกวิธีใดวิธีหนึ่ง:
+
+- กด **More info** แล้วกด **Run anyway**
+- คลิกขวาที่ไฟล์ → **Properties** → ติ๊ก **Unblock** → **OK** แล้วเปิดไฟล์ใหม่
+- เปิด PowerShell แล้วรัน (แก้ชื่อไฟล์ให้ตรงกับรุ่นที่โหลด):
+
+  ```powershell
+  Unblock-File "$env:USERPROFILE\Downloads\yt-dlp-GUI_x.y.z_x64-setup.exe"
+  ```
+
+ถ้าข้อความบอกว่า **Smart App Control** บล็อก และไม่มีปุ่ม Run anyway
+แปลว่าเป็นอีกระบบหนึ่ง ข้ามทีละไฟล์ไม่ได้ ต้องปิด Smart App Control ทั้งระบบ
+และเมื่อปิดแล้วจะเปิดกลับไม่ได้ถ้าไม่ติดตั้ง Windows ใหม่ จึงไม่แนะนำให้ปิดเพื่อแอพนี้
 
 ## วิธีใช้
 

@@ -26,11 +26,30 @@ Paste a link, add it to the queue, and wait. No command line needed.
 ## Install
 
 1. Download `yt-dlp-GUI_x.y.z_x64-setup.exe` from the [Releases](../../releases) page
-2. Run the installer. If Windows SmartScreen warns you, click **More info → Run anyway**
-   (the app is not code-signed yet)
+2. Run the installer. If Windows warns you, see [Windows blocks the installer](#windows-blocks-the-installer) below
 3. On first launch, click **Download** to fetch yt-dlp and FFmpeg (about 100 MB, once)
 
 Requires Windows 10 or 11 (64-bit).
+
+### Windows blocks the installer
+
+The installer is not code-signed yet and has few downloads so far, so Windows SmartScreen
+shows a blue "Windows protected your PC" screen the first time you run it.
+The file is safe: all of its source is in this repo, and you can compare its SHA-256 with the Releases page.
+
+Use any one of these:
+
+- Click **More info**, then **Run anyway**
+- Right-click the file → **Properties** → tick **Unblock** → **OK**, then run it again
+- In PowerShell, run (change the file name to match the version you downloaded):
+
+  ```powershell
+  Unblock-File "$env:USERPROFILE\Downloads\yt-dlp-GUI_x.y.z_x64-setup.exe"
+  ```
+
+If the message says **Smart App Control** blocked the file and there is no Run anyway button,
+that is a different feature. It cannot allow single files; you can only turn it off for the whole system,
+and once it is off you cannot turn it back on without reinstalling Windows. We do not recommend turning it off for this app.
 
 ## Usage
 
