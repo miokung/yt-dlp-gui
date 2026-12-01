@@ -54,6 +54,7 @@ pub fn run() {
             commands::update_ytdlp,
             commands::open_folder,
             commands::reveal_file,
+            commands::free_space,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

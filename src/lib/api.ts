@@ -27,6 +27,7 @@ export const api = {
   updateYtdlp: () => invoke<string>("update_ytdlp"),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
+  freeSpace: (path: string) => invoke<number | null>("free_space", { path }),
 };
 
 export const events = {

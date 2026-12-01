@@ -1,4 +1,4 @@
-export type Preset = "best" | "p1080" | "p720" | "mp3";
+export type Preset = "best" | "p4320" | "p2160" | "p1440" | "p1080" | "p720" | "mp3";
 
 export type Status =
   | "fetching"

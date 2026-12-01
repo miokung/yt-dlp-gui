@@ -1,6 +1,6 @@
 [package]
 name = "yt-dlp-gui"
-version = "0.2.2"
+version = "0.3.0"
 description = "A simple desktop GUI for yt-dlp"
 edition = "2021"
 # std::mem::DropGuard and str::trim_prefix are stable since 1.100.
@@ -33,6 +33,7 @@ uuid = { version = "1", features = ["v4"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Security",
+  "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
 ] }

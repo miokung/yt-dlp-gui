@@ -55,11 +55,21 @@ pub fn download_args(
 
     // H.264 + AAC plays everywhere; AV1 and Opus in mp4 fail on older players and TVs.
     // Other codecs are still used when a site has nothing else.
-    match preset {
-        Preset::Best => push(&["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
-        Preset::P1080 => push(&["-S", "res:1080,vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
-        Preset::P720 => push(&["-S", "res:720,vcodec:h264,acodec:aac,ext:mp4:m4a", "--merge-output-format", "mp4"]),
-        Preset::Mp3 => push(&["-x", "--audio-format", "mp3", "--audio-quality", "0"]),
+    // `res:N` means "the highest resolution up to N", so a 4K preset on a 1080p
+    // video downloads 1080p. Above 1080p sites only have VP9 or AV1.
+    const COMPAT: &str = "vcodec:h264,acodec:aac,ext:mp4:m4a";
+    let sort = match preset {
+        Preset::Best => Some(COMPAT.to_string()),
+        Preset::P4320 => Some(format!("res:4320,{COMPAT}")),
+        Preset::P2160 => Some(format!("res:2160,{COMPAT}")),
+        Preset::P1440 => Some(format!("res:1440,{COMPAT}")),
+        Preset::P1080 => Some(format!("res:1080,{COMPAT}")),
+        Preset::P720 => Some(format!("res:720,{COMPAT}")),
+        Preset::Mp3 => None,
+    };
+    match &sort {
+        Some(sort) => push(&["-S", sort, "--merge-output-format", "mp4"]),
+        None => push(&["-x", "--audio-format", "mp3", "--audio-quality", "0"]),
     }
 
     // Subtitles cannot be embedded into an mp3, so skip them for audio.
@@ -133,6 +143,9 @@ mod tests {
         assert!(has_pair(&args(Preset::Best, None), "-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"));
         assert!(has_pair(&args(Preset::P1080, None), "-S", "res:1080,vcodec:h264,acodec:aac,ext:mp4:m4a"));
         assert!(has_pair(&args(Preset::P720, None), "-S", "res:720,vcodec:h264,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::P1440, None), "-S", "res:1440,vcodec:h264,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::P2160, None), "-S", "res:2160,vcodec:h264,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&args(Preset::P4320, None), "-S", "res:4320,vcodec:h264,acodec:aac,ext:mp4:m4a"));
         let mp3 = args(Preset::Mp3, None);
         assert!(mp3.contains(&"-x".to_string()));
         assert!(has_pair(&mp3, "--audio-format", "mp3"));

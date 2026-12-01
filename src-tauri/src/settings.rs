@@ -6,6 +6,12 @@ use serde::{Deserialize, Serialize};
 pub enum Preset {
     #[default]
     Best,
+    /// 8K, or the highest the video has below that.
+    P4320,
+    /// 4K.
+    P2160,
+    /// 2K.
+    P1440,
     P1080,
     P720,
     Mp3,

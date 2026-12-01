@@ -135,3 +135,9 @@ pub async fn reveal_file(core: CoreState<'_>, path: String) -> Result<(), String
         .reveal_item_in_dir(path)
         .map_err(|e| e.to_string())
 }
+
+/// Free bytes on the drive that holds `path`, or `None` when it cannot be read.
+#[tauri::command]
+pub async fn free_space(path: String) -> Result<Option<u64>, String> {
+    Ok(proc::free_space(std::path::Path::new(&path)))
+}

@@ -11,7 +11,7 @@ Paste a link, add it to the queue, and wait. No command line needed.
 
 - Paste many links at once (one per line)
 - Choose the download folder; the app remembers the last one
-- Simple quality presets: best video / 1080p / 720p / MP3 audio
+- Simple quality presets: best video / 8K / 4K / 2K / 1080p / 720p / MP3 audio (2K and above show a file size and free space warning)
 - Download queue with **drag-and-drop reordering**, kept across restarts
 - Start/pause each item, or everything at once
 - **Resume where it left off** after a pause, a dropped connection, or closing the app

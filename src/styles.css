@@ -122,6 +122,16 @@ select:focus {
   white-space: nowrap;
 }
 
+.size-note {
+  margin: 10px 0 0;
+  font-size: 0.9em;
+  color: var(--warn);
+}
+
+.size-note.low {
+  color: var(--err);
+}
+
 .quality {
   display: flex;
   align-items: center;

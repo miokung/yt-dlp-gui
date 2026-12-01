@@ -99,3 +99,43 @@ pub fn kill_tree(pid: u32) {
             .status();
     }
 }
+
+/// Free bytes available to the user on the drive that holds `path`.
+/// A folder that does not exist yet is checked through its nearest existing parent.
+pub fn free_space(path: &Path) -> Option<u64> {
+    let dir = path.ancestors().find(|p| p.is_dir())?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut free: u64 = 0;
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut free,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        (ok != 0).then_some(free)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn free_space_reads_existing_and_missing_folders() {
+        let tmp = std::env::temp_dir();
+        assert!(free_space(&tmp).is_some_and(|n| n > 0));
+        assert!(free_space(&tmp.join("no-such-folder-yet").join("deeper")).is_some());
+        assert!(free_space(Path::new("")).is_none());
+    }
+}
