@@ -179,7 +179,7 @@ pub fn error_summary(stderr_lines: &[String], exit_code: Option<i32>) -> String 
         .rev()
         .find(|l| l.contains("ERROR:"))
         .or_else(|| stderr_lines.iter().rev().find(|l| !l.trim().is_empty()))
-        .map(|l| l.trim().trim_start_matches("ERROR:").trim().to_string())
+        .map(|l| l.trim().trim_prefix("ERROR:").trim().to_string())
         .unwrap_or_else(|| match exit_code {
             Some(c) => format!("yt-dlp exited with code {c}"),
             None => "yt-dlp was stopped".into(),

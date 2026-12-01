@@ -122,6 +122,8 @@ cargo test
 - `src/` — UI (React + TypeScript)
 - `src-tauri/src/` — backend (Rust): queue, running yt-dlp, parsing progress, downloading yt-dlp/FFmpeg
 
+For every library and tool, its version and what it is for, see [docs/TECH.md](docs/TECH.md) (in Thai). Rust 1.100 or newer is required.
+
 The app does not modify or bundle yt-dlp's code. It runs `yt-dlp.exe` as a separate program and reads progress from its output.
 
 ## Credits

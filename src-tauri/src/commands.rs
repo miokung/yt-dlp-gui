@@ -105,12 +105,12 @@ pub async fn ytdlp_version(core: CoreState<'_>) -> Result<String, String> {
 /// Runs `yt-dlp -U`. Refuses while downloads run because Windows locks the exe.
 #[tauri::command]
 pub async fn update_ytdlp(core: CoreState<'_>) -> Result<String, String> {
-    core.begin_update()?;
+    let update = core.inner().begin_update()?;
     let result = proc::command(&core.paths.ytdlp())
         .args(["--ignore-config", "-U"])
         .output()
         .await;
-    core.inner().end_update();
+    drop(update);
     let out = result.map_err(|e| e.to_string())?;
     let text = format!(
         "{}\n{}",

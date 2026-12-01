@@ -8,6 +8,7 @@ use crate::settings::{Preset, Settings};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -170,6 +171,9 @@ struct Inner {
     updating: bool,
 }
 
+/// Held while `yt-dlp -U` runs; see [`Core::begin_update`].
+pub type UpdateGuard = DropGuard<Arc<Core>, fn(Arc<Core>)>;
+
 /// How many metadata lookups may run at once.
 const FETCH_SLOTS: usize = 3;
 
@@ -267,16 +271,18 @@ impl Core {
 
     /// Block new processes while `yt-dlp -U` replaces the exe.
     /// Refuses while anything is downloading or fetching, because Windows locks the exe.
-    pub fn begin_update(&self) -> Result<(), String> {
+    /// Dropping the returned guard ends the update, even on an early return,
+    /// panic or cancelled command, so the queue can never stay blocked.
+    pub fn begin_update(self: &Arc<Self>) -> Result<UpdateGuard, String> {
         let mut g = self.lock();
         if !g.running.is_empty() || !g.fetching.is_empty() || g.updating {
             return Err("busy".into());
         }
         g.updating = true;
-        Ok(())
+        Ok(DropGuard::new(self.clone(), |core| core.end_update()))
     }
 
-    pub fn end_update(self: &Arc<Self>) {
+    fn end_update(self: &Arc<Self>) {
         self.lock().updating = false;
         self.kick_fetches();
         self.schedule();

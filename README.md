@@ -122,6 +122,8 @@ cargo test
 - `src/` — หน้าจอ (React + TypeScript)
 - `src-tauri/src/` — ส่วนหลังบ้าน (Rust): คิว, เรียก yt-dlp, อ่าน progress, ดาวน์โหลด yt-dlp/FFmpeg
 
+รายการเทคโนโลยี รุ่น และหน้าที่ของแต่ละตัว ดูที่ [docs/TECH.md](docs/TECH.md) (ต้องใช้ Rust 1.100 ขึ้นไป)
+
 แอพไม่ได้แก้หรือรวมโค้ดของ yt-dlp ไว้ในตัว แต่เรียก `yt-dlp.exe` เป็นโปรแกรมแยก แล้วอ่าน progress จาก output
 
 ## ขอบคุณ
