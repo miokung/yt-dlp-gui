@@ -6,6 +6,26 @@ use std::path::Path;
 /// Marker printed in front of every progress line so we can tell it apart from other output.
 pub const PROGRESS_PREFIX: &str = "PROGRESS ";
 
+/// Everything that is not a letter or a digit, as a Python regex for yt-dlp.
+/// `\w` covers letters and digits of every script but not the combining marks
+/// that Thai vowels and tones, Japanese voiced kana and other scripts need,
+/// so those ranges are listed. `\w` also matches `_`, which is removed too.
+const NOT_LETTER_OR_DIGIT: &str = concat!(
+    r"[^\w",
+    r"\u0300-\u036F", // Latin accents
+    r"\u0591-\u05C7\u0610-\u061A\u064B-\u065F\u0670", // Hebrew, Arabic
+    r"\u0900-\u0DFF", // Indic scripts
+    r"\u0E01-\u0E3A\u0E40-\u0E4E\u0E50-\u0E59", // Thai without its symbols
+    r"\u0E80-\u0EFF\u1000-\u109F\u1780-\u17D3", // Lao, Myanmar, Khmer
+    r"\u3099\u309A", // Japanese voiced marks
+    r"]+|_+",
+);
+
+/// Output name: the title with symbols removed, then the id with symbols removed.
+/// The id keeps two videos with the same title apart. A title made only of
+/// symbols or emoji leaves just the id.
+const FILE_NAME: &str = "%(file_title&{} |).150B%(file_id)s.%(ext)s";
+
 /// Arguments for downloading one video.
 ///
 /// * `sub_langs` - `Some("th,en")` to download and embed subtitles, `None` to skip them.
@@ -22,7 +42,15 @@ pub fn download_args(
     let mut push = |items: &[&str]| a.extend(items.iter().map(|s| s.to_string()));
 
     push(&["--ignore-config", "--no-playlist", "--continue", "--no-mtime"]);
-    push(&["-P", folder, "-o", "%(title).150B [%(id)s].%(ext)s", "--windows-filenames"]);
+    push(&["-P", folder, "-o", FILE_NAME, "--windows-filenames"]);
+    // File names keep only letters and digits. Symbols and emoji in titles have
+    // caused save errors on Windows. The title shown in the app is not changed.
+    push(&["--parse-metadata", "title:(?s)(?P<file_title>.+)"]);
+    push(&["--parse-metadata", "id:(?P<file_id>.+)"]);
+    push(&["--replace-in-metadata", "file_title", NOT_LETTER_OR_DIGIT, " "]);
+    push(&["--replace-in-metadata", "file_title", r"^\s+|\s+$", ""]);
+    push(&["--replace-in-metadata", "file_title", r"\s+", " "]);
+    push(&["--replace-in-metadata", "file_id", "[^0-9A-Za-z]+", ""]);
     // Short in-process retries with backoff. If they run out, yt-dlp exits and the
     // app's own retry restarts it, which also re-extracts expired media URLs.
     // The .part file lets every restart resume.
@@ -158,6 +186,20 @@ mod tests {
         assert!(has_pair(&with, "--sub-langs", "th,en"));
         assert!(with.contains(&"--embed-subs".to_string()));
         assert!(!args(Preset::Mp3, Some("th,en")).contains(&"--write-subs".to_string()));
+    }
+
+    #[test]
+    fn file_names_use_the_cleaned_title_and_id() {
+        let a = args(Preset::Best, None);
+        assert!(has_pair(&a, "-o", "%(file_title&{} |).150B%(file_id)s.%(ext)s"));
+        let pos = |flag: &str, field: &str| {
+            a.windows(2).position(|w| w[0] == flag && w[1].starts_with(field))
+        };
+        // The copies must exist before they are cleaned.
+        assert!(pos("--parse-metadata", "title:") < pos("--replace-in-metadata", "file_title"));
+        assert!(pos("--parse-metadata", "id:") < pos("--replace-in-metadata", "file_id"));
+        assert!(NOT_LETTER_OR_DIGIT.starts_with(r"[^\w"));
+        assert!(NOT_LETTER_OR_DIGIT.ends_with("]+|_+"));
     }
 
     #[test]
