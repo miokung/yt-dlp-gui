@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><img src="icon-32.png" alt="" /> yt-dlp GUI</header>
+
+    <section id="send-view" hidden>
+      <div id="page-url" class="url"></div>
+      <div id="site-note" class="note" hidden></div>
+      <button id="send" class="primary"></button>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section id="pair-view" hidden>
+      <p id="pair-help"></p>
+      <input id="token" type="text" autocomplete="off" spellcheck="false" />
+      <button id="pair" class="primary"></button>
+      <div id="pair-status" class="status"></div>
+    </section>
+
+    <footer><a href="#" id="toggle-pair"></a></footer>
+
+    <script src="common.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

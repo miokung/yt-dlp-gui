@@ -27,6 +27,8 @@ export interface Item {
   error: string | null;
   filepath: string | null;
   attempt: number;
+  /** The error looks like a login wall that the browser extension can get past. */
+  loginHint: boolean;
 }
 
 export type ProgressEvent = Pick<
@@ -45,6 +47,15 @@ export interface Settings {
   watchClipboard: boolean;
   autoCheckUpdates: boolean;
   autoUpdate: boolean;
+  bridgeEnabled: boolean;
+  bridgeToken: string;
+}
+
+export interface BridgeInfo {
+  port: number;
+  running: boolean;
+  error: string | null;
+  savedLogins: ("facebook" | "instagram" | "tiktok" | "x")[];
 }
 
 export interface Snapshot {

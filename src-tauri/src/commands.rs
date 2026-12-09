@@ -2,13 +2,14 @@
 //! All are async so blocking work (killing processes) never freezes the window.
 
 use crate::binaries;
+use crate::bridge;
 use crate::proc;
 use crate::updater;
 use crate::queue::{Core, Item};
 use crate::settings::{Preset, Settings};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 type CoreState<'a> = State<'a, Arc<Core>>;
@@ -121,6 +122,56 @@ pub async fn download_app_update(core: CoreState<'_>) -> Result<updater::Status,
 #[tauri::command]
 pub async fn install_app_update(core: CoreState<'_>) -> Result<(), String> {
     updater::install_app(core.inner())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BridgeInfo {
+    port: u16,
+    running: bool,
+    error: Option<String>,
+    /// Sites with a login saved from the browser.
+    saved_logins: Vec<&'static str>,
+}
+
+#[tauri::command]
+pub async fn bridge_info(core: CoreState<'_>) -> Result<BridgeInfo, String> {
+    Ok(BridgeInfo {
+        port: bridge::PORT,
+        running: core.bridge.running(),
+        error: core.bridge.error(),
+        saved_logins: core.jar.saved(),
+    })
+}
+
+/// Replaces the pairing token; the extension must be paired again.
+#[tauri::command]
+pub async fn new_bridge_token(core: CoreState<'_>) -> Result<Settings, String> {
+    Ok(core.inner().new_bridge_token())
+}
+
+#[tauri::command]
+pub async fn forget_browser_logins(core: CoreState<'_>) -> Result<(), String> {
+    core.jar.forget();
+    Ok(())
+}
+
+/// Opens the folder with the browser extension, for "Load unpacked".
+#[tauri::command]
+pub async fn open_extension_folder(core: CoreState<'_>) -> Result<(), String> {
+    let dir = core
+        .app
+        .path()
+        .resource_dir()
+        .map_err(|e| e.to_string())?
+        .join("extension");
+    if !dir.is_dir() {
+        return Err(format!("not found: {}", dir.display()));
+    }
+    core.app
+        .opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

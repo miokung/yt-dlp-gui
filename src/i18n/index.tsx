@@ -58,6 +58,25 @@ const th = {
   bannerAvailable: (v: string) => `มี yt-dlp GUI เวอร์ชันใหม่ ${v}`,
   bannerReady: (v: string) => `yt-dlp GUI เวอร์ชัน ${v} พร้อมติดตั้ง`,
   details: "ดูรายละเอียด",
+  loginHint:
+    "เว็บนี้ต้องล็อกอินหรือกันบอท: เปิดหน้านี้ใน browser ที่ล็อกอินไว้ แล้วกดปุ่ม yt-dlp GUI extension เพื่อส่งมาโหลดใหม่ (ดูวิธีติดตั้งที่ ตั้งค่า → Browser extension)",
+  bridgeTitle: "Browser extension",
+  bridgeHelp:
+    "ใช้กับ Facebook, Instagram, TikTok และ X ที่ต้องล็อกอินหรือกันบอท: extension ส่งลิงก์พร้อมการล็อกอินของเว็บนั้นจาก browser มาให้แอพโหลด และส่งลิงก์ของเว็บอื่นได้ด้วย",
+  bridgeEnabled: "รับลิงก์จาก browser extension",
+  bridgeRunning: (port: number) => `พร้อมรับที่ 127.0.0.1:${port} (เฉพาะเครื่องนี้)`,
+  bridgeStopped: "ปิดอยู่",
+  bridgeError: (e: string) => `เปิดไม่ได้: ${e}`,
+  pairingCode: "รหัสจับคู่ (วางใน extension)",
+  copy: "คัดลอก",
+  copied: "คัดลอกแล้ว",
+  newCode: "สร้างรหัสใหม่",
+  savedLogins: "การล็อกอินที่ได้จาก browser",
+  noSavedLogins: "ยังไม่มี",
+  forgetLogins: "ลบทั้งหมด",
+  installSteps:
+    "วิธีติดตั้ง (Chrome / Edge): เปิด chrome://extensions หรือ edge://extensions → เปิด Developer mode → Load unpacked → เลือกโฟลเดอร์ extension จากปุ่มด้านล่าง แล้วกดไอคอน extension วางรหัสจับคู่",
+  openExtensionFolder: "เปิดโฟลเดอร์ extension",
   credits: "แอพนี้ใช้ yt-dlp ทำงานเบื้องหลัง ขอบคุณทีม yt-dlp และ FFmpeg",
   setupTitle: "ตั้งค่าครั้งแรก",
   setupBody:
@@ -152,6 +171,25 @@ const en: Dict = {
   bannerAvailable: (v: string) => `yt-dlp GUI ${v} is available`,
   bannerReady: (v: string) => `yt-dlp GUI ${v} is ready to install`,
   details: "Details",
+  loginHint:
+    "This site wants a login or blocked the app as a bot. Open the page in a browser where you are logged in and press the yt-dlp GUI extension button to send it again (setup: Settings → Browser extension).",
+  bridgeTitle: "Browser extension",
+  bridgeHelp:
+    "For Facebook, Instagram, TikTok and X videos that need a login or block bots: the extension sends the link together with your login on that site from the browser, and the app downloads it. It can send links from other sites too.",
+  bridgeEnabled: "Accept links from the browser extension",
+  bridgeRunning: (port: number) => `Listening on 127.0.0.1:${port} (this computer only)`,
+  bridgeStopped: "Off",
+  bridgeError: (e: string) => `Could not start: ${e}`,
+  pairingCode: "Pairing code (paste it into the extension)",
+  copy: "Copy",
+  copied: "Copied",
+  newCode: "New code",
+  savedLogins: "Logins received from the browser",
+  noSavedLogins: "None yet",
+  forgetLogins: "Delete all",
+  installSteps:
+    "Install (Chrome / Edge): open chrome://extensions or edge://extensions → turn on Developer mode → Load unpacked → pick the extension folder from the button below, then click the extension icon and paste the pairing code.",
+  openExtensionFolder: "Open extension folder",
   credits: "Powered by yt-dlp. Thanks to the yt-dlp and FFmpeg teams.",
   setupTitle: "First-time setup",
   setupBody:

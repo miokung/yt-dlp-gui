@@ -131,7 +131,31 @@ pub fn error_text(stderr_lines: &[String]) -> String {
 }
 
 /// True when the failure looks like a dropped connection, so it is worth retrying later.
+/// The site wants a logged-in browser (or blocked the request as a bot).
+/// Retrying does not help; sending the link from the browser extension does.
+pub fn needs_login(error_text: &str) -> bool {
+    let s = error_text.to_lowercase();
+    const LOGIN: [&str; 12] = [
+        "login required",
+        "log in",
+        "login to",
+        "logged-in",
+        "sign in",
+        "--cookies",
+        "authentication",
+        "rate-limit reached",
+        "requested content is not available",
+        "empty media response",
+        "cookies are needed",
+        "you need to log",
+    ];
+    LOGIN.iter().any(|p| s.contains(p))
+}
+
 pub fn is_network_error(error_text: &str) -> bool {
+    if needs_login(error_text) {
+        return false;
+    }
     let s = error_text.to_lowercase();
     const PERMANENT: [&str; 8] = [
         "video unavailable",
@@ -230,6 +254,17 @@ mod tests {
         assert!(!is_network_error("ERROR: Unable to download webpage: HTTP Error 404: Not Found"));
         assert!(is_network_error("ERROR: Unable to download webpage: HTTP Error 429: Too Many Requests"));
         assert!(is_network_error("ERROR: Unable to download webpage: HTTP Error 503"));
+    }
+
+    #[test]
+    fn spots_login_walls() {
+        let ig = "ERROR: [Instagram] C1: Requested content is not available, rate-limit reached or login required. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (instagram) to provide account credentials";
+        assert!(needs_login(ig));
+        assert!(!is_network_error(ig));
+        assert!(needs_login("ERROR: [twitter] 1: NSFW tweet requires authentication. Use --cookies"));
+        assert!(needs_login("ERROR: [facebook] 1: This video is only available for registered users. Use --cookies"));
+        assert!(!needs_login("ERROR: Unable to download webpage: HTTP Error 429: Too Many Requests"));
+        assert!(!needs_login("ERROR: [youtube] abc: Video unavailable"));
     }
 
     #[test]

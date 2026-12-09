@@ -22,6 +22,7 @@ Paste a link, add it to the queue, and wait. No command line needed.
 - Windows notification when a download finishes, plus a button to open its folder
 - Checks for updates by itself (at launch and every 6 hours). The app updates itself in one click and shows what's new from GitHub Releases
 - Updates yt-dlp and FFmpeg by itself when nothing is downloading (can be turned off in the **Updates** window)
+- Downloads videos and reels from **Facebook, Instagram, TikTok and X (Twitter)**. When a site wants a login or blocks bots, send the link from your browser with the extension instead ([see below](#facebook-instagram-tiktok-and-x))
 - Thai / English interface
 
 ## Install
@@ -75,6 +76,29 @@ and once it is off you cannot turn it back on without reinstalling Windows. We d
 
 If a site stops working, try **Updates → Update** on the yt-dlp row first. Video sites change often, and new yt-dlp releases usually fix it.
 
+## Facebook, Instagram, TikTok and X
+
+Paste post, video or reel links like any other site, for example `facebook.com/reel/...`, `instagram.com/reel/...`, `tiktok.com/@.../video/...`, `x.com/.../status/...`
+
+If an item fails because the site wants a login or blocked the app as a bot (common with Instagram and non-public posts), send the link from your browser instead.
+The extension sends the link together with your login (cookies) on that site, and the app downloads it. The app never opens a browser itself.
+
+Install the extension (Chrome / Edge) once:
+
+1. In the app, open **Settings → Browser extension** and click **Open extension folder**
+2. In the browser, open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**
+3. Click **Load unpacked** and pick the folder from step 1
+4. Click the yt-dlp GUI icon in the browser toolbar and paste the **pairing code** from the app's settings
+
+Use: open the video page on a site where you are logged in, click the extension icon → **Send to the app**, or right-click a link or video → **Download with yt-dlp GUI**
+
+Security:
+
+- The extension reads cookies of these 4 sites only, and sends only the cookies of the site the link is from. Links to other sites are sent as a plain URL
+- It only talks to the app on this computer (`127.0.0.1:47813`) and needs the pairing code. Web pages cannot call the app
+- The app keeps those logins in `cookies\` in its data folder and uses them only for links to the same site. Delete them in **Settings → Browser extension → Delete all**
+- Cookies are your login: do not share the app's data folder
+
 ## Where the app keeps its files
 
 - Installed: `%APPDATA%\io.github.ytdlpgui\`
@@ -85,6 +109,7 @@ Inside:
 - `bin\` — yt-dlp.exe, ffmpeg.exe, ffprobe.exe
 - `queue.json` — the download queue
 - `settings.json` — settings
+- `cookies\` — logins received from the browser extension (if you use it)
 
 ## Build from source
 

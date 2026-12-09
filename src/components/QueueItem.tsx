@@ -68,6 +68,9 @@ export default function QueueItem({ item }: { item: Item }) {
             {item.error}
           </div>
         )}
+        {item.loginHint && item.status === "error" && (
+          <div className="login-hint">{t.loginHint}</div>
+        )}
       </div>
       <div className="actions">
         {canStart && (

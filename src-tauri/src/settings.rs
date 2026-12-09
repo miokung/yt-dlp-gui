@@ -41,6 +41,10 @@ pub struct Settings {
     /// Install yt-dlp / FFmpeg updates when the queue is idle, and download a
     /// new app version in the background so it is ready to install.
     pub auto_update: bool,
+    /// Accept links (and site logins) from the browser extension.
+    pub bridge_enabled: bool,
+    /// Pairing token the extension must send. Generated on first run.
+    pub bridge_token: String,
 }
 
 impl Default for Settings {
@@ -56,6 +60,8 @@ impl Default for Settings {
             watch_clipboard: true,
             auto_check_updates: true,
             auto_update: true,
+            bridge_enabled: true,
+            bridge_token: String::new(),
         }
     }
 }
@@ -78,6 +84,17 @@ impl Settings {
         } else {
             langs.join(",")
         };
+        let token = self.bridge_token.trim();
+        if token.len() < 16 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
+            self.bridge_token = new_token();
+        } else {
+            self.bridge_token = token.to_string();
+        }
         self
     }
+}
+
+/// A random pairing token for the browser extension.
+pub fn new_token() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
 }

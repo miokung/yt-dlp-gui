@@ -26,6 +26,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": {
+      "../extension/*": "extension/"
+    },
     "windows": {
       "nsis": {
         "installMode": "perMachine",

@@ -1,4 +1,5 @@
 mod binaries;
+mod bridge;
 mod commands;
 mod downloader;
 mod portable;
@@ -6,6 +7,7 @@ mod proc;
 mod progress;
 mod queue;
 mod settings;
+mod sites;
 mod updater;
 mod ytdlp_args;
 
@@ -42,6 +44,9 @@ pub fn run() {
             core.on_startup();
             updater::clean_temp(&core.paths.tmp);
             updater::spawn_loop(core.clone());
+            if core.settings().bridge_enabled {
+                bridge::start(core.clone());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -61,6 +66,10 @@ pub fn run() {
             commands::update_lib,
             commands::download_app_update,
             commands::install_app_update,
+            commands::bridge_info,
+            commands::new_bridge_token,
+            commands::forget_browser_logins,
+            commands::open_extension_folder,
             commands::open_folder,
             commands::reveal_file,
             commands::free_space,
