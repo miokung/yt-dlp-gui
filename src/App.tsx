@@ -2,18 +2,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { api, events } from "./lib/api";
 import { extractUrls } from "./lib/format";
-import type { Item, Preset, Settings } from "./lib/types";
+import type { Item, Preset, Settings, UpdateStatus } from "./lib/types";
 import { dictionaries, LangContext } from "./i18n";
 import UrlInput from "./components/UrlInput";
 import QueueList from "./components/QueueList";
 import SettingsDialog from "./components/SettingsDialog";
 import SetupDialog from "./components/SetupDialog";
+import UpdatesDialog from "./components/UpdatesDialog";
 
 export default function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [binariesReady, setBinariesReady] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [updates, setUpdates] = useState<UpdateStatus | null>(null);
+  const [showUpdates, setShowUpdates] = useState(false);
   const [urlText, setUrlText] = useState("");
   const lastClipboard = useRef<string>("");
 
@@ -24,6 +27,7 @@ export default function App() {
       events.onProgress((p) =>
         setItems((prev) => prev.map((it) => (it.id === p.id ? { ...it, ...p } : it))),
       ),
+      events.onUpdates(setUpdates),
     ];
     Promise.all(unlisten)
       .then(() => api.snapshot())
@@ -32,6 +36,9 @@ export default function App() {
         setSettings(s.settings);
         setBinariesReady(s.binariesReady);
       });
+    Promise.all(unlisten)
+      .then(() => api.updateStatus())
+      .then(setUpdates);
     return () => unlisten.forEach((u) => u.then((f) => f()));
   }, []);
 
@@ -80,6 +87,9 @@ export default function App() {
 
   if (!settings) return null;
   const t = dictionaries[settings.language];
+  const app = updates?.app;
+  const hasUpdate =
+    !!updates && (updates.app.available || updates.ytdlp.available || updates.ffmpeg.available);
 
   return (
     <LangContext.Provider value={t}>
@@ -96,11 +106,33 @@ export default function App() {
             >
               {settings.language === "th" ? "EN" : "ไทย"}
             </button>
+            <button
+              className="btn ghost"
+              onClick={() => setShowUpdates(true)}
+              title={hasUpdate ? t.updatesAvailable : t.updates}
+            >
+              ⟳ {t.updates}
+              {hasUpdate && <span className="dot" aria-label={t.updatesAvailable} />}
+            </button>
             <button className="btn ghost" onClick={() => setShowSettings(true)}>
               ⚙ {t.settings}
             </button>
           </div>
         </header>
+
+        {app?.available && app.latest && (
+          <div className="update-banner">
+            <span>{app.ready ? t.bannerReady(app.latest) : t.bannerAvailable(app.latest)}</span>
+            {app.ready && (
+              <button className="btn small primary" onClick={() => api.installAppUpdate().catch(() => setShowUpdates(true))}>
+                {t.installRestart}
+              </button>
+            )}
+            <button className="btn small" onClick={() => setShowUpdates(true)}>
+              {t.details}
+            </button>
+          </div>
+        )}
 
         <UrlInput
           text={urlText}
@@ -118,6 +150,14 @@ export default function App() {
           settings={settings}
           onSave={saveSettings}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showUpdates && updates && (
+        <UpdatesDialog
+          status={updates}
+          settings={settings}
+          onSave={saveSettings}
+          onClose={() => setShowUpdates(false)}
         />
       )}
       {!binariesReady && <SetupDialog onDone={() => setBinariesReady(true)} />}

@@ -6,6 +6,7 @@ mod proc;
 mod progress;
 mod queue;
 mod settings;
+mod updater;
 mod ytdlp_args;
 
 use std::sync::Arc;
@@ -13,6 +14,9 @@ use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // After a portable self-update: wait for the old copy to close first.
+    updater::after_restart();
+
     // Must run before the webview starts: keeps the WebView2 profile out of
     // %LOCALAPPDATA% in portable mode.
     if let Some(data) = portable::data_dir() {
@@ -36,6 +40,8 @@ pub fn run() {
             let core = queue::Core::load(app.handle().clone())?;
             app.manage(core.clone());
             core.on_startup();
+            updater::clean_temp(&core.paths.tmp);
+            updater::spawn_loop(core.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -50,8 +56,11 @@ pub fn run() {
             commands::pause_all,
             commands::save_settings,
             commands::install_binaries,
-            commands::ytdlp_version,
-            commands::update_ytdlp,
+            commands::get_update_status,
+            commands::check_updates,
+            commands::update_lib,
+            commands::download_app_update,
+            commands::install_app_update,
             commands::open_folder,
             commands::reveal_file,
             commands::free_space,

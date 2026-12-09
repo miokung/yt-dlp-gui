@@ -7,6 +7,8 @@ import type {
   Settings,
   SetupProgress,
   Snapshot,
+  UpdateProgress,
+  UpdateStatus,
 } from "./types";
 
 export const api = {
@@ -23,8 +25,11 @@ export const api = {
   saveSettings: (settings: Settings) =>
     invoke<Settings>("save_settings", { settings }),
   installBinaries: () => invoke<void>("install_binaries"),
-  ytdlpVersion: () => invoke<string>("ytdlp_version"),
-  updateYtdlp: () => invoke<string>("update_ytdlp"),
+  updateStatus: () => invoke<UpdateStatus>("get_update_status"),
+  checkUpdates: () => invoke<UpdateStatus>("check_updates"),
+  updateLib: (target: "yt-dlp" | "ffmpeg") => invoke<UpdateStatus>("update_lib", { target }),
+  downloadAppUpdate: () => invoke<UpdateStatus>("download_app_update"),
+  installAppUpdate: () => invoke<void>("install_app_update"),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
   freeSpace: (path: string) => invoke<number | null>("free_space", { path }),
@@ -37,4 +42,8 @@ export const events = {
     listen<ProgressEvent>("item-progress", (e) => cb(e.payload)),
   onSetup: (cb: (p: SetupProgress) => void): Promise<UnlistenFn> =>
     listen<SetupProgress>("setup-progress", (e) => cb(e.payload)),
+  onUpdates: (cb: (s: UpdateStatus) => void): Promise<UnlistenFn> =>
+    listen<UpdateStatus>("updates-changed", (e) => cb(e.payload)),
+  onUpdateProgress: (cb: (p: UpdateProgress) => void): Promise<UnlistenFn> =>
+    listen<UpdateProgress>("update-progress", (e) => cb(e.payload)),
 };

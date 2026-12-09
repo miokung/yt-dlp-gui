@@ -43,6 +43,8 @@ export interface Settings {
   maxConcurrent: number;
   notify: boolean;
   watchClipboard: boolean;
+  autoCheckUpdates: boolean;
+  autoUpdate: boolean;
 }
 
 export interface Snapshot {
@@ -54,6 +56,47 @@ export interface Snapshot {
 export interface SetupProgress {
   file: "yt-dlp" | "ffmpeg" | "all";
   phase: "download" | "extract" | "done";
+  downloaded: number;
+  total: number | null;
+}
+
+export interface ReleaseNotes {
+  version: string;
+  /** Markdown, as written on GitHub. */
+  body: string;
+  date: string | null;
+  url: string;
+}
+
+export interface LibStatus {
+  /** yt-dlp: version. FFmpeg: build date (YYYY-MM-DD). */
+  current: string | null;
+  latest: string | null;
+  available: boolean;
+}
+
+export type UpdateTarget = "app" | "yt-dlp" | "ffmpeg";
+
+export interface UpdateStatus {
+  checking: boolean;
+  lastChecked: number | null;
+  error: string | null;
+  busy: UpdateTarget | null;
+  app: {
+    current: string;
+    latest: string | null;
+    available: boolean;
+    page: string | null;
+    changelog: ReleaseNotes[];
+    ready: boolean;
+    portable: boolean;
+  };
+  ytdlp: LibStatus;
+  ffmpeg: LibStatus;
+}
+
+export interface UpdateProgress {
+  target: UpdateTarget;
   downloaded: number;
   total: number | null;
 }

@@ -40,10 +40,11 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 | `tokio` | 1.54.1 | async runtime, รัน yt-dlp เป็น child process, timer |
 | `reqwest` (rustls) | 0.12.28 | ดาวน์โหลด yt-dlp และ FFmpeg ตอนเปิดครั้งแรก |
 | `futures-util` | 0.3.34 | อ่าน response ทีละ chunk |
-| `zip` (deflate) | 2.6.1 | แตก `ffmpeg.exe` / `ffprobe.exe` จาก zip |
+| `zip` (deflate) | 2.6.1 | แตก `ffmpeg.exe` / `ffprobe.exe` จาก zip และแตก exe ใหม่จาก portable zip ตอนอัปเดต |
+| `sha2` | 0.10.9 | ตรวจ SHA-256 ของไฟล์อัปเดตแอพเทียบกับ `digest` ที่ GitHub ให้มา |
 | `serde`, `serde_json` | 1.0 | อ่าน/เขียน `queue.json`, `settings.json`, อ่าน JSON จาก yt-dlp |
 | `uuid` | 1.29.3 | id ของแต่ละรายการในคิว |
-| `windows-sys` | 0.59.0 | Job Object ให้ yt-dlp/ffmpeg ปิดตามเมื่อแอพปิดหรือ crash |
+| `windows-sys` | 0.59.0 | Job Object ให้ yt-dlp/ffmpeg ปิดตามเมื่อแอพปิดหรือ crash, `ShellExecuteW` เปิดตัวติดตั้ง (ขอ UAC), รอโปรเซสเก่าปิดหลังอัปเดต portable |
 
 ## Frontend — npm packages
 
@@ -63,12 +64,28 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 
 | โปรแกรม | มาจาก | หมายเหตุ |
 |---|---|---|
-| `yt-dlp.exe` | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) releases | ตัวโหลดวิดีโอจริง อัปเดตจากในแอพได้ (`yt-dlp -U`) |
+| `yt-dlp.exe` | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) releases | ตัวโหลดวิดีโอจริง อัปเดตจากในแอพได้ (`yt-dlp -U`) และอัปเดตเองเมื่อคิวว่าง |
 | `ffmpeg.exe`, `ffprobe.exe` | [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) `win64-gpl` | รวมภาพ/เสียง, แปลง MP3, ฝัง subtitle |
 | Microsoft Edge WebView2 Runtime | Windows | แสดงหน้าจอ (Windows 11 มีมาให้) |
 
 - แบบติดตั้ง: แอพโหลด yt-dlp และ FFmpeg ลง `%APPDATA%\io.github.ytdlpgui\bin` ตอนเปิดครั้งแรก
 - แบบ portable: แนบมาใน `data\bin` แล้ว
+
+## ระบบอัปเดต (`src-tauri/src/updater.rs`)
+
+ตรวจผ่าน GitHub API (ไม่ต้องใช้ token, จำกัด 60 ครั้ง/ชม. ต่อ IP ใช้ 3 ครั้งต่อการตรวจ) ตอนเปิดแอพ 10 วินาที แล้วทุก 6 ชั่วโมง
+
+| ส่วน | ดูเวอร์ชันใหม่จาก | อัปเดตยังไง |
+|---|---|---|
+| แอพ | `releases?per_page=30` ของ repo นี้ (ข้ามแค่ draft เพราะ release ของ repo นี้เป็น pre-release ทั้งหมด) | โหลด `*_x64-setup.exe` หรือ `*_x64-portable.zip` ตรวจ SHA-256 กับ `digest` ของไฟล์ใน release แล้วติดตั้งเมื่อผู้ใช้กด |
+| yt-dlp | `yt-dlp/yt-dlp` releases/latest เทียบกับ `yt-dlp --version` | `yt-dlp -U` |
+| FFmpeg | `yt-dlp/FFmpeg-Builds` tag `latest` (`updated_at` ของ asset) เทียบกับ `bin\ffmpeg-build.txt` (ไม่มีไฟล์นี้ใช้วันที่ของ `ffmpeg.exe`) | โหลด zip ใหม่ เฉพาะเมื่อ build ใหม่กว่าของเดิม 30 วันขึ้นไป เพราะ build นี้ออกใหม่ทุกวัน |
+
+- Changelog คือ release notes (`body`) ของทุกเวอร์ชันที่ใหม่กว่าตัวที่ติดตั้ง แสดง Markdown แบบง่ายด้วย React text ล้วน (ไม่ใช้ HTML จาก GitHub)
+- แบบติดตั้ง: เปิด setup.exe ด้วย `/P /R /UPDATE` (passive, เปิดแอพใหม่ในสิทธิ์ผู้ใช้ปกติ, เก็บ shortcut/ข้อมูล) ผ่าน `ShellExecuteW` ให้ Windows ขอ UAC แล้วแอพปิดตัว
+- แบบ portable: แตก `yt-dlp-GUI.exe` จาก zip, เปลี่ยนชื่อ exe ที่รันอยู่เป็น `.old` (Windows ยอม) วาง exe ใหม่แทน แล้วเปิดตัวใหม่ด้วย `--wait-for-pid` ให้รอตัวเก่าปิดก่อน ไม่งั้น single-instance จะส่งกลับไปหน้าต่างเดิม ตัวใหม่ลบ `.old` ตอนเริ่ม
+- อัปเดต yt-dlp/FFmpeg ใช้ `Core::begin_update` เหมือนเดิม: ไม่ยอมทำถ้ามีการโหลดอยู่ และคิวไม่เริ่มงานใหม่จนกว่าจะเสร็จ ตัวเลือก "อัปเดตอัตโนมัติ" จึงรอจังหวะที่คิวว่างเอง
+- ตัวเลือก: `autoCheckUpdates`, `autoUpdate` ใน `settings.json` (ค่าเริ่มต้นเปิดทั้งคู่) การติดตั้งแอพต้องกดเองเสมอ เพราะต้องปิดแอพและอาจขอ UAC
 
 ## ของจาก Rust 1.100 ที่ใช้
 

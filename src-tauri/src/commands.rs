@@ -3,6 +3,7 @@
 
 use crate::binaries;
 use crate::proc;
+use crate::updater;
 use crate::queue::{Core, Item};
 use crate::settings::{Preset, Settings};
 use serde::Serialize;
@@ -89,35 +90,37 @@ pub async fn save_settings(core: CoreState<'_>, settings: Settings) -> Result<Se
 
 #[tauri::command]
 pub async fn install_binaries(core: CoreState<'_>) -> Result<(), String> {
-    binaries::install(core.inner().clone()).await
+    binaries::install(core.inner().clone()).await?;
+    updater::refresh_installed(core.inner()).await;
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn ytdlp_version(core: CoreState<'_>) -> Result<String, String> {
-    let out = proc::command(&core.paths.ytdlp())
-        .arg("--version")
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+pub async fn get_update_status(core: CoreState<'_>) -> Result<updater::Status, String> {
+    Ok(core.updates.status())
 }
 
-/// Runs `yt-dlp -U`. Refuses while downloads run because Windows locks the exe.
 #[tauri::command]
-pub async fn update_ytdlp(core: CoreState<'_>) -> Result<String, String> {
-    let update = core.inner().begin_update()?;
-    let result = proc::command(&core.paths.ytdlp())
-        .args(["--ignore-config", "-U"])
-        .output()
-        .await;
-    drop(update);
-    let out = result.map_err(|e| e.to_string())?;
-    let text = format!(
-        "{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    Ok(text.trim().to_string())
+pub async fn check_updates(core: CoreState<'_>) -> Result<updater::Status, String> {
+    updater::check(core.inner()).await
+}
+
+/// Updates "yt-dlp" or "ffmpeg". Fails with "busy" while downloads run,
+/// because Windows locks a running exe.
+#[tauri::command]
+pub async fn update_lib(core: CoreState<'_>, target: String) -> Result<updater::Status, String> {
+    updater::update_lib(core.inner(), &target).await
+}
+
+#[tauri::command]
+pub async fn download_app_update(core: CoreState<'_>) -> Result<updater::Status, String> {
+    updater::download_app(core.inner()).await
+}
+
+/// Starts the downloaded installer and closes the app.
+#[tauri::command]
+pub async fn install_app_update(core: CoreState<'_>) -> Result<(), String> {
+    updater::install_app(core.inner())
 }
 
 #[tauri::command]

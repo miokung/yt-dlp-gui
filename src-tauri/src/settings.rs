@@ -36,6 +36,11 @@ pub struct Settings {
     pub notify: bool,
     /// Fill the URL box from the clipboard when the window gets focus.
     pub watch_clipboard: bool,
+    /// Check GitHub for new versions of the app, yt-dlp and FFmpeg.
+    pub auto_check_updates: bool,
+    /// Install yt-dlp / FFmpeg updates when the queue is idle, and download a
+    /// new app version in the background so it is ready to install.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -49,6 +54,8 @@ impl Default for Settings {
             max_concurrent: 1,
             notify: true,
             watch_clipboard: true,
+            auto_check_updates: true,
+            auto_update: true,
         }
     }
 }
