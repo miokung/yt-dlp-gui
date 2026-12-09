@@ -1,6 +1,6 @@
 [package]
 name = "yt-dlp-gui"
-version = "0.3.1"
+version = "0.3.2"
 description = "A simple desktop GUI for yt-dlp"
 edition = "2021"
 # std::mem::DropGuard and str::trim_prefix are stable since 1.100.
