@@ -71,6 +71,9 @@ pub struct Item {
     pub filepath: Option<String>,
     #[serde(default)]
     pub attempt: u32,
+    /// The error looks like a login wall on a site the browser extension can help with.
+    #[serde(default)]
+    pub login_hint: bool,
 }
 
 impl Item {
@@ -92,7 +95,14 @@ impl Item {
             error: None,
             filepath: None,
             attempt: 0,
+            login_hint: false,
         }
+    }
+
+    fn set_error(&mut self, message: String) {
+        self.login_hint =
+            crate::sites::site_of(&self.url).is_some() && crate::progress::needs_login(&message);
+        self.error = Some(message);
     }
 
     fn clear_live_stats(&mut self) {
@@ -182,6 +192,9 @@ pub struct Core {
     pub paths: Paths,
     pub fetch_slots: tokio::sync::Semaphore,
     pub updates: crate::updater::Updater,
+    /// Site logins sent by the browser extension.
+    pub jar: crate::sites::Jar,
+    pub bridge: crate::bridge::State,
     inner: Mutex<Inner>,
 }
 
@@ -224,7 +237,12 @@ impl Core {
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default();
         }
+        let fresh_token = settings.bridge_token.is_empty();
         let settings = settings.normalized();
+        if fresh_token {
+            // Keep the generated pairing token across restarts.
+            let _ = write_json(&paths.settings_file, &settings);
+        }
 
         // Anything interrupted when the app closed goes back to the queue and resumes.
         let mut items: Vec<Item> = read_json(&paths.queue_file).unwrap_or_default();
@@ -243,6 +261,8 @@ impl Core {
             paths,
             fetch_slots: tokio::sync::Semaphore::new(FETCH_SLOTS),
             updates: crate::updater::Updater::new(),
+            jar: crate::sites::Jar::new(data.join("cookies")),
+            bridge: crate::bridge::State::default(),
             inner: Mutex::new(Inner {
                 items,
                 settings,
@@ -314,12 +334,29 @@ impl Core {
         self.schedule();
     }
 
-    pub fn save_settings(self: &Arc<Self>, settings: Settings) -> Settings {
+    /// Saves settings from the UI. The pairing token is kept: only
+    /// [`Core::new_bridge_token`] changes it, so a stale copy in the UI cannot undo that.
+    pub fn save_settings(self: &Arc<Self>, mut settings: Settings) -> Settings {
+        settings.bridge_token = self.lock().settings.bridge_token.clone();
+        self.store_settings(settings)
+    }
+
+    /// Replaces the pairing token; the extension must be paired again.
+    pub fn new_bridge_token(self: &Arc<Self>) -> Settings {
+        let mut settings = self.settings();
+        settings.bridge_token = crate::settings::new_token();
+        self.store_settings(settings)
+    }
+
+    fn store_settings(self: &Arc<Self>, settings: Settings) -> Settings {
         let settings = settings.normalized();
         {
             let mut g = self.lock();
             g.settings = settings.clone();
             let _ = write_json(&self.paths.settings_file, &g.settings);
+        }
+        if settings.bridge_enabled {
+            crate::bridge::start(self.clone());
         }
         self.schedule();
         settings
@@ -343,6 +380,22 @@ impl Core {
             self.commit(&g);
         }
         self.kick_fetches();
+    }
+
+    /// A link sent by the browser extension: queued with the current folder and preset.
+    pub fn add_from_browser(self: &Arc<Self>, url: String) {
+        let (folder, preset) = {
+            let g = self.lock();
+            (g.settings.default_folder.clone(), g.settings.preset)
+        };
+        self.add_urls(vec![url], folder, preset);
+    }
+
+    /// The cookie file for `url`: a private copy of the saved login of its
+    /// site, made at `dest`, plus the browser's user agent.
+    pub fn auth_for(&self, url: &str, dest: &Path) -> Option<(PathBuf, Option<String>)> {
+        let (file, agent) = self.jar.for_url(url)?;
+        crate::sites::private_copy(&file, dest).map(|copy| (copy, agent))
     }
 
     /// Start metadata lookups for every item still waiting for one.
@@ -395,6 +448,7 @@ impl Core {
                         it.url = e.url;
                         it.thumbnail = e.thumbnail;
                         it.error = None;
+                        it.login_hint = false;
                         if e.nested {
                             // A channel tab or similar: look it up again to get its videos.
                             it.title = None;
@@ -411,7 +465,7 @@ impl Core {
             Err(message) => {
                 let it = &mut g.items[idx];
                 it.status = Status::Error;
-                it.error = Some(message);
+                it.set_error(message);
             }
         }
         self.commit(&g);
@@ -554,6 +608,7 @@ impl Core {
                             it.status = Status::Done;
                             it.percent = Some(100.0);
                             it.error = None;
+                            it.login_hint = false;
                             it.attempt = 0;
                             it.filepath = std::fs::read_to_string(&path_file).ok().and_then(|s| {
                                 s.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim().to_string())
@@ -565,7 +620,7 @@ impl Core {
                         }
                         Outcome::Failed { message, network } => {
                             it.attempt += 1;
-                            it.error = Some(message);
+                            it.set_error(message);
                             if network && it.attempt <= MAX_RETRIES {
                                 it.status = Status::Retrying;
                                 retry_attempt = Some(it.attempt);
@@ -641,6 +696,7 @@ impl Core {
                         Status::Queued
                     };
                     it.error = None;
+                    it.login_hint = false;
                     it.attempt = 0;
                 }
             }

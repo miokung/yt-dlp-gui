@@ -2,6 +2,7 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useT } from "../i18n";
 import type { Settings } from "../lib/types";
+import BridgeSettings from "./BridgeSettings";
 
 interface Props {
   settings: Settings;
@@ -104,6 +105,13 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
           />
           {t.watchClipboard}
         </label>
+
+        <BridgeSettings
+          enabled={draft.bridgeEnabled}
+          token={draft.bridgeToken}
+          onEnabledChange={(on) => set("bridgeEnabled", on)}
+          onTokenChange={(token) => set("bridgeToken", token)}
+        />
 
         <p className="credits">
           {t.credits}{" "}

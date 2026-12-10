@@ -26,6 +26,24 @@ const NOT_LETTER_OR_DIGIT: &str = concat!(
 /// symbols or emoji leaves just the id.
 const FILE_NAME: &str = "%(file_title&{} |).150B%(file_id)s.%(ext)s";
 
+/// A browser login for sites that need one, sent by the extension.
+#[derive(Clone, Copy)]
+pub struct Auth<'a> {
+    pub cookies: &'a Path,
+    pub user_agent: Option<&'a str>,
+}
+
+fn push_auth(a: &mut Vec<String>, auth: Option<Auth>) {
+    if let Some(auth) = auth {
+        a.push("--cookies".into());
+        a.push(auth.cookies.to_string_lossy().into_owned());
+        if let Some(agent) = auth.user_agent {
+            a.push("--user-agent".into());
+            a.push(agent.into());
+        }
+    }
+}
+
 /// Arguments for downloading one video.
 ///
 /// * `sub_langs` - `Some("th,en")` to download and embed subtitles, `None` to skip them.
@@ -37,6 +55,7 @@ pub fn download_args(
     sub_langs: Option<&str>,
     ffmpeg_dir: &Path,
     path_file: &Path,
+    auth: Option<Auth>,
 ) -> Vec<String> {
     let mut a: Vec<String> = Vec::new();
     let mut push = |items: &[&str]| a.extend(items.iter().map(|s| s.to_string()));
@@ -105,13 +124,14 @@ pub fn download_args(
         push(&["--write-subs", "--sub-langs", langs, "--embed-subs"]);
     }
 
-    push(&["--", url]);
+    push_auth(&mut a, auth);
+    a.extend(["--".to_string(), url.to_string()]);
     a
 }
 
 /// Arguments for reading title/thumbnail and expanding playlists, without downloading.
-pub fn info_args(url: &str) -> Vec<String> {
-    [
+pub fn info_args(url: &str, auth: Option<Auth>) -> Vec<String> {
+    let mut a: Vec<String> = [
         "--ignore-config",
         "-J",
         "--flat-playlist",
@@ -120,12 +140,13 @@ pub fn info_args(url: &str) -> Vec<String> {
         "--no-warnings",
         "--encoding",
         "utf-8",
-        "--",
-        url,
     ]
     .iter()
     .map(|s| s.to_string())
-    .collect()
+    .collect();
+    push_auth(&mut a, auth);
+    a.extend(["--".to_string(), url.to_string()]);
+    a
 }
 
 #[cfg(test)]
@@ -141,6 +162,7 @@ mod tests {
             subs,
             &PathBuf::from("C:\\bin"),
             &PathBuf::from("C:\\tmp\\a.path"),
+            None,
         )
     }
 
@@ -204,8 +226,34 @@ mod tests {
 
     #[test]
     fn info_args_end_with_url() {
-        let a = info_args("https://example.com/p");
+        let a = info_args("https://example.com/p", None);
         assert!(a.contains(&"-J".to_string()));
         assert_eq!(a.last().unwrap(), "https://example.com/p");
+        assert!(!a.contains(&"--cookies".to_string()));
+    }
+
+    #[test]
+    fn browser_login_is_passed_before_the_url() {
+        let cookies = PathBuf::from("C:\\tmp\\x.cookies");
+        let auth = Auth {
+            cookies: &cookies,
+            user_agent: Some("UA/1"),
+        };
+        for a in [
+            info_args("https://x.com/a/status/1", Some(auth)),
+            download_args(
+                "https://x.com/a/status/1",
+                "C:\\Downloads",
+                Preset::Best,
+                None,
+                &PathBuf::from("C:\\bin"),
+                &PathBuf::from("C:\\tmp\\a.path"),
+                Some(auth),
+            ),
+        ] {
+            assert!(has_pair(&a, "--cookies", "C:\\tmp\\x.cookies"));
+            assert!(has_pair(&a, "--user-agent", "UA/1"));
+            assert_eq!(a[a.len() - 2], "--");
+        }
     }
 }

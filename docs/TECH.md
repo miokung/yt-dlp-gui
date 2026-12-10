@@ -87,6 +87,29 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 - อัปเดต yt-dlp/FFmpeg ใช้ `Core::begin_update` เหมือนเดิม: ไม่ยอมทำถ้ามีการโหลดอยู่ และคิวไม่เริ่มงานใหม่จนกว่าจะเสร็จ ตัวเลือก "อัปเดตอัตโนมัติ" จึงรอจังหวะที่คิวว่างเอง
 - ตัวเลือก: `autoCheckUpdates`, `autoUpdate` ใน `settings.json` (ค่าเริ่มต้นเปิดทั้งคู่) การติดตั้งแอพต้องกดเองเสมอ เพราะต้องปิดแอพและอาจขอ UAC
 
+## Facebook / Instagram / TikTok / X และ browser extension
+
+yt-dlp รองรับทั้ง 4 เว็บอยู่แล้ว (รวม reels และลิงก์สั้น `fb.watch`, `vm.tiktok.com`) แอพไม่ได้เขียนตัวโหลดเอง ปัญหาที่เจอจริงคือเว็บต้องล็อกอินหรือกันบอท จึงเพิ่มช่องทางรับลิงก์พร้อม cookies จาก browser
+
+```
+browser extension (extension/)  ──HTTP POST 127.0.0.1:47813──▶  bridge.rs  ──▶  sites::Jar (data/cookies/<site>.txt)
+                                                                    │
+                                                                    └──▶ คิว ──▶ yt-dlp --cookies <สำเนาต่อโปรเซส> --user-agent <ของ browser>
+```
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `extension/` | MV3 (Chrome/Edge 121+, Firefox 121+) popup + เมนูคลิกขวา อ่าน cookies เฉพาะเว็บใน `SITES` ของเว็บเดียวกับลิงก์ |
+| `src-tauri/src/bridge.rs` | HTTP server เขียนเองบน tokio (ไม่เพิ่ม crate) ฟัง 127.0.0.1 เท่านั้น ต้องมี `Authorization: Bearer <รหัสจับคู่>` และปฏิเสธ `Origin` ที่ไม่ใช่ `chrome-extension://` / `moz-extension://` ไม่ส่ง CORS header |
+| `src-tauri/src/sites.rs` | แยกเว็บจาก host (กัน look-alike เช่น `facebook.com.evil.io`), เขียนไฟล์ Netscape cookie เฉพาะ domain ของเว็บนั้น, เก็บ/ลบต่อเว็บ |
+| `ytdlp_args::Auth` | เพิ่ม `--cookies` / `--user-agent` ทั้งตอนอ่านข้อมูลและตอนโหลด |
+| `progress::needs_login` | จับ error แบบต้องล็อกอิน: ไม่ retry (เดิม IG "rate-limit" ถูกนับเป็นเน็ตหลุด) และให้ UI แนะนำ extension |
+
+- yt-dlp เขียน cookies กลับลงไฟล์ที่ได้รับ จึงให้แต่ละโปรเซสใช้สำเนาใน `tmp\` แล้วลบทิ้ง ไฟล์ที่เก็บไว้คงเป็นของที่ browser ส่งมา
+- รหัสจับคู่สร้างตอนเปิดครั้งแรก (`bridgeToken` ใน `settings.json`) เปลี่ยนได้เฉพาะผ่านปุ่ม "สร้างรหัสใหม่" การบันทึกตั้งค่าจาก UI ไม่เขียนทับ
+- ตัวติดตั้งรวม `extension/` ไว้ข้าง exe ผ่าน `bundle.resources`; portable zip copy ใส่โฟลเดอร์ `extension\`
+- ทำไมไม่ใช้ `--cookies-from-browser`: Chrome/Edge บน Windows เข้ารหัส cookies แบบผูกกับแอพ (App-Bound Encryption) ทำให้โปรแกรมอื่นอ่านไม่ได้ และต้องปิด browser ก่อน extension ได้ cookies จาก browser API ตรงๆ
+
 ## ของจาก Rust 1.100 ที่ใช้
 
 Rust 1.100.0 ออก 2026-11-12, 1.100.1 ออก 2026-11-27 โปรเจกต์ต้องใช้ 1.100 ขึ้นไป

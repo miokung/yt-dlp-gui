@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  BridgeInfo,
   Item,
   Preset,
   ProgressEvent,
@@ -30,6 +31,10 @@ export const api = {
   updateLib: (target: "yt-dlp" | "ffmpeg") => invoke<UpdateStatus>("update_lib", { target }),
   downloadAppUpdate: () => invoke<UpdateStatus>("download_app_update"),
   installAppUpdate: () => invoke<void>("install_app_update"),
+  bridgeInfo: () => invoke<BridgeInfo>("bridge_info"),
+  newBridgeToken: () => invoke<Settings>("new_bridge_token"),
+  forgetBrowserLogins: () => invoke<void>("forget_browser_logins"),
+  openExtensionFolder: () => invoke<void>("open_extension_folder"),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
   freeSpace: (path: string) => invoke<number | null>("free_space", { path }),

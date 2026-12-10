@@ -37,6 +37,8 @@ Copy-Item $ytdlp $bin
 Copy-Item (Join-Path $ff.FullName 'bin\ffmpeg.exe'), (Join-Path $ff.FullName 'bin\ffprobe.exe') $bin
 Copy-Item (Join-Path $ff.FullName 'LICENSE.txt') (Join-Path $bin 'FFmpeg-LICENSE.txt')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
+# The browser extension, loaded with "Load unpacked" from Settings → Browser extension.
+Copy-Item (Join-Path $root 'extension') (Join-Path $stage 'extension') -Recurse
 
 # The marker file that switches the app to portable mode.
 $utf8 = New-Object System.Text.UTF8Encoding($false)

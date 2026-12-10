@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "yt-dlp GUI Sender",
+  "version": "0.4.0",
+  "description": "Send the video on this page to the yt-dlp GUI app. For Facebook, Instagram, TikTok and X it also sends your login so the app can download what you can see.",
+  "permissions": ["cookies", "contextMenus", "activeTab", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:47813/*",
+    "https://*.facebook.com/*",
+    "https://*.instagram.com/*",
+    "https://*.tiktok.com/*",
+    "https://*.x.com/*",
+    "https://*.twitter.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["common.js", "background.js"]
+  },
+  "action": {
+    "default_title": "yt-dlp GUI",
+    "default_popup": "popup.html",
+    "default_icon": { "32": "icon-32.png", "128": "icon-128.png" }
+  },
+  "icons": { "32": "icon-32.png", "128": "icon-128.png" },
+  "browser_specific_settings": {
+    "gecko": { "id": "sender@yt-dlp-gui.github.io", "strict_min_version": "121.0" }
+  }
+}

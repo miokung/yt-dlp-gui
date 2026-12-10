@@ -611,3 +611,47 @@ input[type="text"] {
   margin-bottom: 8px;
   font-size: 12px;
 }
+
+/* Browser extension */
+.bridge {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bridge legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bridge > .btn {
+  align-self: flex-start;
+}
+
+.token-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.token {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12.5px;
+  user-select: all;
+}
+
+.login-hint {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+}

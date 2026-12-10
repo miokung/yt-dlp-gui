@@ -5,6 +5,7 @@ use crate::proc;
 use crate::queue::{Core, Job, Outcome};
 use crate::ytdlp_args;
 use std::collections::VecDeque;
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -20,16 +21,23 @@ pub async fn fetch_info(core: Arc<Core>, id: String, url: String) {
         core.forget_fetch(&id); // paused or removed while waiting for a slot
         return;
     }
-    let result = fetch(&core, &url).await;
+    let cookies = core.paths.tmp.join(format!("{id}.info.cookies"));
+    let result = fetch(&core, &url, &cookies).await;
+    let _ = std::fs::remove_file(&cookies);
     core.apply_fetch(&id, result);
     // Nested playlists (channel tabs) came back as new `Fetching` items.
     core.kick_fetches();
     core.schedule();
 }
 
-async fn fetch(core: &Core, url: &str) -> Result<Vec<Entry>, String> {
+async fn fetch(core: &Core, url: &str, cookies: &Path) -> Result<Vec<Entry>, String> {
+    let auth = core.auth_for(url, cookies);
+    let auth = auth.as_ref().map(|(file, agent)| ytdlp_args::Auth {
+        cookies: file,
+        user_agent: agent.as_deref(),
+    });
     let mut cmd = proc::command(&core.paths.ytdlp());
-    cmd.args(ytdlp_args::info_args(url))
+    cmd.args(ytdlp_args::info_args(url, auth))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let child = cmd.spawn().map_err(|e| format!("Cannot start yt-dlp: {e}"))?;
@@ -58,7 +66,9 @@ async fn fetch(core: &Core, url: &str) -> Result<Vec<Entry>, String> {
 }
 
 pub async fn run(core: Arc<Core>, job: Job) {
-    let outcome = download(&core, &job).await;
+    let cookies = core.paths.tmp.join(format!("{}.cookies", job.id));
+    let outcome = download(&core, &job, &cookies).await;
+    let _ = std::fs::remove_file(&cookies);
     core.finish(&job, outcome);
 }
 
@@ -86,9 +96,14 @@ async fn collect_tail<R: AsyncRead + Unpin>(reader: R, keep: usize) -> Vec<Strin
     tail.into()
 }
 
-async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
+async fn download(core: &Arc<Core>, job: &Job, cookies: &Path) -> Outcome {
     let path_file = core.path_file(&job.id);
     let _ = std::fs::remove_file(&path_file);
+    let auth = core.auth_for(&job.url, cookies);
+    let auth = auth.as_ref().map(|(file, agent)| ytdlp_args::Auth {
+        cookies: file,
+        user_agent: agent.as_deref(),
+    });
     let args = ytdlp_args::download_args(
         &job.url,
         &job.folder,
@@ -96,6 +111,7 @@ async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
         job.sub_langs.as_deref(),
         &core.paths.bin,
         &path_file,
+        auth,
     );
 
     let mut child = match proc::command(&core.paths.ytdlp())
