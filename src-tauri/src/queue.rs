@@ -167,11 +167,11 @@ struct Inner {
     settings: Settings,
     running: HashMap<String, Running>,
     fetching: HashSet<String>,
-    /// `yt-dlp -U` is replacing the exe; start nothing until it finishes.
+    /// yt-dlp or FFmpeg is being replaced; start nothing until it finishes.
     updating: bool,
 }
 
-/// Held while `yt-dlp -U` runs; see [`Core::begin_update`].
+/// Held while yt-dlp or FFmpeg is updated; see [`Core::begin_update`].
 pub type UpdateGuard = DropGuard<Arc<Core>, fn(Arc<Core>)>;
 
 /// How many metadata lookups may run at once.
@@ -181,6 +181,7 @@ pub struct Core {
     pub app: AppHandle,
     pub paths: Paths,
     pub fetch_slots: tokio::sync::Semaphore,
+    pub updates: crate::updater::Updater,
     inner: Mutex<Inner>,
 }
 
@@ -241,6 +242,7 @@ impl Core {
             app,
             paths,
             fetch_slots: tokio::sync::Semaphore::new(FETCH_SLOTS),
+            updates: crate::updater::Updater::new(),
             inner: Mutex::new(Inner {
                 items,
                 settings,
@@ -269,7 +271,7 @@ impl Core {
         self.paths.ytdlp().is_file() && self.paths.ffmpeg().is_file() && self.paths.ffprobe().is_file()
     }
 
-    /// Block new processes while `yt-dlp -U` replaces the exe.
+    /// Block new processes while yt-dlp or FFmpeg is replaced.
     /// Refuses while anything is downloading or fetching, because Windows locks the exe.
     /// Dropping the returned guard ends the update, even on an early return,
     /// panic or cancelled command, so the queue can never stay blocked.

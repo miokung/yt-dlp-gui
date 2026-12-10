@@ -1,6 +1,6 @@
 [package]
 name = "yt-dlp-gui"
-version = "0.3.1"
+version = "0.3.2"
 description = "A simple desktop GUI for yt-dlp"
 edition = "2021"
 # std::mem::DropGuard and str::trim_prefix are stable since 1.100.
@@ -28,6 +28,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 futures-util = "0.3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
@@ -36,6 +37,8 @@ windows-sys = { version = "0.59", features = [
   "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]

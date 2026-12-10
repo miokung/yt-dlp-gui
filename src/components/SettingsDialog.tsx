@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useT } from "../i18n";
-import { api } from "../lib/api";
 import type { Settings } from "../lib/types";
 
 interface Props {
@@ -13,13 +12,6 @@ interface Props {
 export default function SettingsDialog({ settings, onSave, onClose }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<Settings>(settings);
-  const [version, setVersion] = useState("");
-  const [updateMsg, setUpdateMsg] = useState("");
-  const [updating, setUpdating] = useState(false);
-
-  useEffect(() => {
-    api.ytdlpVersion().then(setVersion).catch(() => setVersion("-"));
-  }, []);
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -27,20 +19,6 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
   const pickFolder = async () => {
     const picked = await open({ directory: true, defaultPath: draft.defaultFolder || undefined });
     if (typeof picked === "string") set("defaultFolder", picked);
-  };
-
-  const update = async () => {
-    setUpdating(true);
-    setUpdateMsg("");
-    try {
-      const out = await api.updateYtdlp();
-      setUpdateMsg(out.split("\n").slice(-3).join("\n"));
-      setVersion(await api.ytdlpVersion());
-    } catch (e) {
-      setUpdateMsg(e === "busy" ? t.updateBusy : String(e));
-    } finally {
-      setUpdating(false);
-    }
   };
 
   const save = async () => {
@@ -126,16 +104,6 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
           />
           {t.watchClipboard}
         </label>
-
-        <div className="field">
-          <span>
-            {t.ytdlpVersion}: <code>{version}</code>
-          </span>
-          <button className="btn small" onClick={update} disabled={updating}>
-            {updating ? t.updating : t.updateYtdlp}
-          </button>
-          {updateMsg && <pre className="update-msg">{updateMsg}</pre>}
-        </div>
 
         <p className="credits">
           {t.credits}{" "}

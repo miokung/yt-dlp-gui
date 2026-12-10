@@ -12,7 +12,7 @@ use tauri::Emitter;
 use tokio::io::AsyncWriteExt;
 
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-const FFMPEG_URL: &str =
+pub const FFMPEG_URL: &str =
     "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip";
 
 #[derive(Serialize, Clone)]
@@ -38,23 +38,34 @@ fn emit(core: &Core, file: &'static str, phase: &'static str, downloaded: u64, t
     );
 }
 
-pub async fn install(core: Arc<Core>) -> Result<(), String> {
-    let client = reqwest::Client::builder()
+/// HTTP client shared by first-run setup and the updater.
+pub fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
         .user_agent("yt-dlp-gui")
         .connect_timeout(Duration::from_secs(30))
         // Fail instead of hanging forever when the download stalls.
         .read_timeout(Duration::from_secs(60))
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())
+}
+
+pub async fn install(core: Arc<Core>) -> Result<(), String> {
+    let client = client()?;
 
     let ytdlp = core.paths.ytdlp();
     if !ytdlp.is_file() {
-        download(&core, &client, YTDLP_URL, &ytdlp, "yt-dlp").await?;
+        download(&client, YTDLP_URL, &ytdlp, "yt-dlp", |done, total| {
+            emit(&core, "yt-dlp", "download", done, total)
+        })
+        .await?;
     }
 
     if !core.paths.ffmpeg().is_file() || !core.paths.ffprobe().is_file() {
         let zip_path = core.paths.tmp.join("ffmpeg.zip");
-        download(&core, &client, FFMPEG_URL, &zip_path, "ffmpeg").await?;
+        download(&client, FFMPEG_URL, &zip_path, "ffmpeg", |done, total| {
+            emit(&core, "ffmpeg", "download", done, total)
+        })
+        .await?;
         emit(&core, "ffmpeg", "extract", 0, None);
         let bin = core.paths.bin.clone();
         let zp = zip_path.clone();
@@ -70,12 +81,14 @@ pub async fn install(core: Arc<Core>) -> Result<(), String> {
     Ok(())
 }
 
-async fn download(
-    core: &Core,
+/// Streams `url` into `dest` through a temporary file, reporting progress
+/// (bytes done, total) at most every 200 ms and once at the end.
+pub async fn download(
     client: &reqwest::Client,
     url: &str,
     dest: &Path,
-    label: &'static str,
+    label: &str,
+    on_progress: impl Fn(u64, Option<u64>),
 ) -> Result<(), String> {
     let part = dest.with_extension("download");
     let resp = client
@@ -96,20 +109,20 @@ async fn download(
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         done += chunk.len() as u64;
         if last.elapsed() > Duration::from_millis(200) {
-            emit(core, label, "download", done, total);
+            on_progress(done, total);
             last = Instant::now();
         }
     }
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
-    emit(core, label, "download", done, total);
+    on_progress(done, total);
     tokio::fs::rename(&part, dest)
         .await
         .map_err(|e| e.to_string())
 }
 
 /// Copies `bin/ffmpeg.exe` and `bin/ffprobe.exe` out of the release zip.
-fn extract_ffmpeg(zip_path: &Path, bin: &Path) -> Result<(), String> {
+pub fn extract_ffmpeg(zip_path: &Path, bin: &Path) -> Result<(), String> {
     let file = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     let mut found = 0;

@@ -20,7 +20,8 @@ Paste a link, add it to the queue, and wait. No command line needed.
 - Optional subtitles, embedded into the file (toggle and languages in Settings)
 - Picks up copied links from the clipboard when you switch back to the app
 - Windows notification when a download finishes, plus a button to open its folder
-- Update yt-dlp from inside the app
+- Checks for updates by itself (at launch and every 6 hours). The app updates itself in one click and shows what's new from GitHub Releases
+- Updates yt-dlp and FFmpeg by itself when nothing is downloading (can be turned off in the **Updates** window)
 - Thai / English interface
 
 ## Install
@@ -72,7 +73,7 @@ and once it is off you cannot turn it back on without reinstalling Windows. We d
 4. Drag the ⋮⋮ handle on the left of an item to reorder
 5. Click ⏸ to pause and ▶ to resume from the same point
 
-If a site stops working, try **Settings → Update yt-dlp** first. Video sites change often, and new yt-dlp releases usually fix it.
+If a site stops working, try **Updates → Update** on the yt-dlp row first. Video sites change often, and new yt-dlp releases usually fix it.
 
 ## Where the app keeps its files
 
