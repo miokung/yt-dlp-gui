@@ -136,9 +136,9 @@ pub fn free_space(path: &Path) -> Option<u64> {
     {
         use std::os::unix::ffi::OsStrExt;
         let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
-        let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
-        let ok = unsafe { libc::statvfs(path.as_ptr(), &mut stat) };
-        (ok == 0).then_some(stat.f_bavail as u64 * stat.f_frsize as u64)
+        let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
+        let ok = unsafe { libc::statfs(path.as_ptr(), &mut stat) };
+        (ok == 0).then_some(stat.f_bavail as u64 * stat.f_bsize as u64)
     }
 }
 

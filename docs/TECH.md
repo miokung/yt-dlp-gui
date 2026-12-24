@@ -39,7 +39,7 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 | `tauri-plugin-clipboard-manager` | 2.5.0 | อ่านลิงก์จาก clipboard ตอนหน้าต่างได้ focus |
 | `tauri-plugin-opener` | 2.7.3 | เปิดโฟลเดอร์ / ไฟล์ / ลิงก์ |
 | `tokio` | 1.54.1 | async runtime, รัน yt-dlp เป็น child process, timer |
-| `reqwest` (rustls) | 0.12.28 | ดาวน์โหลด yt-dlp และ FFmpeg ตอนเปิดครั้งแรก |
+| `reqwest` (rustls) | 0.12.28 | ดาวน์โหลด yt-dlp และ FFmpeg ตอนเปิดครั้งแรก และอัปเดต yt-dlp |
 | `futures-util` | 0.3.34 | อ่าน response ทีละ chunk |
 | `sha2` | 0.10.9 | เทียบ SHA-256 ของ yt-dlp (และ FFmpeg บน macOS) หลังโหลด |
 | `zip` (deflate) | 2.6.1 | Windows: แตก `ffmpeg.exe` / `ffprobe.exe` จาก zip |

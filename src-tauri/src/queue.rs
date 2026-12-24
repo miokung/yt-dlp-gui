@@ -173,6 +173,8 @@ struct Inner {
     fetching: HashSet<String>,
     /// An update is replacing the yt-dlp exe; start nothing until it finishes.
     updating: bool,
+    /// The app is closing; start nothing more.
+    closing: bool,
 }
 
 /// Held while yt-dlp is being updated; see [`Core::begin_update`].
@@ -251,6 +253,7 @@ impl Core {
                 running: HashMap::new(),
                 fetching: HashSet::new(),
                 updating: false,
+                closing: false,
             }),
         }))
     }
@@ -366,7 +369,7 @@ impl Core {
         }
         let todo: Vec<(String, String)> = {
             let mut g = self.lock();
-            if g.updating {
+            if g.updating || g.closing {
                 return;
             }
             let todo: Vec<(String, String)> = g
@@ -438,7 +441,7 @@ impl Core {
         }
         let jobs = {
             let mut g = self.lock();
-            if g.updating {
+            if g.updating || g.closing {
                 return;
             }
             let max = g.settings.max_concurrent.clamp(1, 3) as usize;
@@ -750,7 +753,8 @@ impl Core {
     /// Stop every running process when the app exits. Interrupted items resume on next launch.
     pub fn shutdown(&self) {
         let pids: Vec<u32> = {
-            let g = self.lock();
+            let mut g = self.lock();
+            g.closing = true;
             let _ = write_json(&self.paths.queue_file, &g.items);
             g.running
                 .values()
@@ -761,5 +765,19 @@ impl Core {
         for pid in pids {
             proc::kill_tree(pid);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_from_before_small_files_still_load() {
+        let item = r#"{"id":"a","url":"u","folder":"f","preset":"p1080","status":"paused"}"#;
+        assert!(!serde_json::from_str::<Item>(item).unwrap().small_file);
+        let settings: Settings = serde_json::from_str(r#"{"language":"en","preset":"p720"}"#).unwrap();
+        assert!(!settings.small_files);
+        assert!(settings.preset == Preset::P720);
     }
 }
