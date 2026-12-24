@@ -2,7 +2,7 @@
 
 **ภาษาไทย** | [English](README.en.md)
 
-แอพ Windows หน้าตาเรียบง่ายสำหรับโหลดวิดีโอและเสียง ใช้ [yt-dlp](https://github.com/yt-dlp/yt-dlp) ทำงานเบื้องหลัง
+แอพ Windows และ macOS หน้าตาเรียบง่ายสำหรับโหลดวิดีโอและเสียง ใช้ [yt-dlp](https://github.com/yt-dlp/yt-dlp) ทำงานเบื้องหลัง
 วางลิงก์ กดเพิ่มเข้าคิว แล้วรอ ไม่ต้องพิมพ์คำสั่งใน command line
 
 > โปรเจกต์นี้เป็น GUI ที่ไม่เป็นทางการ ไม่เกี่ยวข้องกับทีมพัฒนา yt-dlp
@@ -15,17 +15,20 @@
 - คิวดาวน์โหลด **ลากสลับลำดับได้** และเปิดแอพใหม่คิวยังอยู่
 - ปุ่มเริ่ม/หยุด ทีละรายการ หรือทั้งหมดพร้อมกัน
 - **โหลดต่อจากเดิมได้** เมื่อกดหยุด เน็ตหลุด หรือปิดแอพกลางทาง
+- ตัวเลือก **ไฟล์เล็ก** ใช้ AV1/VP9 แทน H.264 โดยไม่แปลงไฟล์ (เครื่องเก่าอาจเปิดไม่ได้ ถ้าต้องการ H.265 ต้องแปลงเอง)
 - เน็ตหลุดแล้วแอพลองใหม่เองอัตโนมัติ
 - วางลิงก์ playlist แล้วแตกเป็นรายการทีละคลิป
 - โหลด subtitle และฝังในไฟล์ (เปิด/ปิดได้ในตั้งค่า เลือกภาษาได้)
 - เติมลิงก์จาก clipboard ให้อัตโนมัติเมื่อกลับมาที่แอพ
-- แจ้งเตือน Windows เมื่อโหลดเสร็จ และปุ่มเปิดโฟลเดอร์ของไฟล์
-- อัปเดต yt-dlp ได้จากในแอพ
+- แจ้งเตือนเมื่อโหลดเสร็จ และปุ่มเปิดโฟลเดอร์ของไฟล์
+- เช็คและอัปเดต yt-dlp ได้จากในแอพ
 - เมนูภาษาไทย / อังกฤษ
 
 ## ติดตั้ง
 
-มี 2 แบบให้เลือกในหน้า [Releases](../../releases) ทั้งคู่เป็น 64-bit (x64)
+ใช้ macOS ดูหัวข้อ [macOS](#macos) ด้านล่าง
+
+Windows มี 2 แบบให้เลือกในหน้า [Releases](../../releases) ทั้งคู่เป็น 64-bit (x64)
 
 **แบบติดตั้ง** — `yt-dlp-GUI_x.y.z_x64-setup.exe` (ราว 3 MB)
 
@@ -64,6 +67,16 @@ Windows SmartScreen จึงขึ้นหน้าจอสีฟ้า "Wind
 แปลว่าเป็นอีกระบบหนึ่ง ข้ามทีละไฟล์ไม่ได้ ต้องปิด Smart App Control ทั้งระบบ
 และเมื่อปิดแล้วจะเปิดกลับไม่ได้ถ้าไม่ติดตั้ง Windows ใหม่ จึงไม่แนะนำให้ปิดเพื่อแอพนี้
 
+### macOS
+
+ต้องใช้ macOS 12 ขึ้นไป ตอนนี้ต้อง build เองจาก source (ดู [Build จาก source](#build-จาก-source))
+
+1. เปิดไฟล์ `.dmg` แล้วลากแอพไปที่ Applications
+2. เปิดแอพครั้งแรก กด **ดาวน์โหลด** เพื่อโหลด yt-dlp และ FFmpeg (ราว 80 MB ครั้งเดียว)
+
+แอพยังไม่ได้ notarize กับ Apple ถ้าคัดลอกไปเปิดบน Mac เครื่องอื่นแล้ว macOS บล็อก
+ให้เปิด **System Settings → Privacy & Security** แล้วกด **Open Anyway**
+
 ## วิธีใช้
 
 1. คัดลอกลิงก์วิดีโอ แล้ววางในช่องด้านบน
@@ -72,16 +85,17 @@ Windows SmartScreen จึงขึ้นหน้าจอสีฟ้า "Wind
 4. ลาก ⋮⋮ ด้านซ้ายของแต่ละรายการเพื่อสลับลำดับ
 5. กด ⏸ เพื่อหยุด กด ▶ เพื่อโหลดต่อจากจุดเดิม
 
-ถ้าเว็บไหนโหลดไม่ได้ ลองกด **ตั้งค่า → อัปเดต yt-dlp** ก่อน เว็บวิดีโอเปลี่ยนระบบบ่อย yt-dlp รุ่นใหม่มักแก้ให้แล้ว
+ถ้าเว็บไหนโหลดไม่ได้ ลองเปิด **ตั้งค่า** ดูว่ามี yt-dlp เวอร์ชันใหม่ไหม ถ้ามีให้กด **อัปเดต** ก่อน เว็บวิดีโอเปลี่ยนระบบบ่อย yt-dlp รุ่นใหม่มักแก้ให้แล้ว
 
 ## ไฟล์ของแอพเก็บที่ไหน
 
 - แบบติดตั้ง: `%APPDATA%\io.github.ytdlpgui\`
 - แบบ portable: โฟลเดอร์ `data\` ข้าง `yt-dlp-GUI.exe`
+- macOS: `~/Library/Application Support/io.github.ytdlpgui/`
 
 ข้างในมี:
 
-- `bin\` — yt-dlp.exe, ffmpeg.exe, ffprobe.exe
+- `bin\` — yt-dlp, ffmpeg, ffprobe
 - `queue.json` — คิวดาวน์โหลด
 - `settings.json` — การตั้งค่า
 
@@ -91,16 +105,17 @@ Windows SmartScreen จึงขึ้นหน้าจอสีฟ้า "Wind
 
 - [Rust](https://rustup.rs/) (stable)
 - [Node.js](https://nodejs.org/) 20 ขึ้นไป
-- Visual Studio Build Tools พร้อม workload "Desktop development with C++"
-- WebView2 (มีใน Windows 10/11 อยู่แล้ว)
+- Windows: Visual Studio Build Tools พร้อม workload "Desktop development with C++" และ WebView2 (มีใน Windows 10/11 อยู่แล้ว)
+- macOS: Xcode 26 ขึ้นไป (ใช้สร้าง icon แบบ light/dark)
 
 ```powershell
 npm install
 npm run tauri dev      # เปิดแอพโหมดพัฒนา
-npm run tauri build    # สร้างตัวติดตั้ง .exe
+npm run tauri build    # สร้างตัวติดตั้ง .exe หรือ .dmg
 ```
 
-ตัวติดตั้งอยู่ที่ `src-tauri/target/release/bundle/nsis/`
+ตัวติดตั้งอยู่ที่ `src-tauri/target/release/bundle/nsis/` (Windows) หรือ `bundle/dmg/` (macOS)
+บน macOS ได้แอพตามชิปของเครื่องที่ build (Apple Silicon หรือ Intel)
 
 สร้าง portable zip (รันหลัง `npm run tauri build` สคริปต์จะโหลด yt-dlp และ FFmpeg มาใส่ให้):
 
@@ -124,7 +139,7 @@ cargo test
 
 รายการเทคโนโลยี รุ่น และหน้าที่ของแต่ละตัว ดูที่ [docs/TECH.md](docs/TECH.md) (ต้องใช้ Rust 1.100 ขึ้นไป)
 
-แอพไม่ได้แก้หรือรวมโค้ดของ yt-dlp ไว้ในตัว แต่เรียก `yt-dlp.exe` เป็นโปรแกรมแยก แล้วอ่าน progress จาก output
+แอพไม่ได้แก้หรือรวมโค้ดของ yt-dlp ไว้ในตัว แต่เรียก yt-dlp เป็นโปรแกรมแยก แล้วอ่าน progress จาก output
 
 ## ขอบคุณ
 
@@ -132,11 +147,11 @@ cargo test
 
 - **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** — หัวใจของแอพนี้ งานโหลดวิดีโอทั้งหมดทำโดย yt-dlp
   ขอบคุณทีมผู้พัฒนาและผู้ร่วมพัฒนา yt-dlp ทุกคนที่ดูแลเครื่องมือนี้มาอย่างต่อเนื่อง (license: [Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE))
-- **[FFmpeg](https://ffmpeg.org/)** — รวมภาพ/เสียง และแปลงเป็น MP3 (ใช้ build จาก [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds))
+- **[FFmpeg](https://ffmpeg.org/)** — รวมภาพ/เสียง และแปลงเป็น MP3 (Windows ใช้ build จาก [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds), macOS ใช้ [eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static))
 - **[Tauri](https://tauri.app/)** — framework สำหรับสร้างแอพ desktop
 - **[dnd kit](https://dndkit.com/)** — ระบบลากสลับคิว
 
-yt-dlp และ FFmpeg ไม่ได้แนบมากับตัวติดตั้ง แอพดาวน์โหลดจาก GitHub Releases ทางการตอนเปิดใช้ครั้งแรก
+yt-dlp และ FFmpeg ไม่ได้แนบมากับตัวติดตั้ง แอพดาวน์โหลดจาก GitHub Releases ของโปรเจกต์ข้างต้นตอนเปิดใช้ครั้งแรก
 แบบ portable แนบไฟล์ทางการของทั้งสองโปรเจกต์มาโดยไม่แก้ไข FFmpeg build นี้ใช้ license GPL v3
 ดูรายละเอียดและที่มาของ source ได้ใน `THIRD-PARTY-NOTICES.txt` ใน zip
 
@@ -144,7 +159,7 @@ yt-dlp และ FFmpeg ไม่ได้แนบมากับตัวต�
 
 - ผู้ใช้รับผิดชอบเรื่องลิขสิทธิ์และเงื่อนไขการใช้งานของเว็บต้นทางเอง โปรดโหลดเฉพาะเนื้อหาที่มีสิทธิ์
 - live stream บางแบบโหลดต่อจากเดิมไม่ได้
-- รุ่นนี้รองรับ Windows เท่านั้น
+- รองรับ Windows และ macOS
 
 ## License
 

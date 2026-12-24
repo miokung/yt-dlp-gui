@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useT } from "../i18n";
-import { api } from "../lib/api";
-import type { Settings } from "../lib/types";
+import { api, events } from "../lib/api";
+import { formatBytes } from "../lib/format";
+import type { Settings, SetupProgress } from "../lib/types";
 
 interface Props {
   settings: Settings;
@@ -14,11 +15,28 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<Settings>(settings);
   const [version, setVersion] = useState("");
-  const [updateMsg, setUpdateMsg] = useState("");
+  // null while checking, "" when the check failed.
+  const [latest, setLatest] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [progress, setProgress] = useState<SetupProgress | null>(null);
+  const [updateError, setUpdateError] = useState("");
+
+  const check = async () => {
+    setLatest(null);
+    const [current, newest] = await Promise.all([
+      api.ytdlpVersion().catch(() => "-"),
+      api.latestYtdlp().catch(() => ""),
+    ]);
+    setVersion(current);
+    setLatest(newest);
+  };
 
   useEffect(() => {
-    api.ytdlpVersion().then(setVersion).catch(() => setVersion("-"));
+    check();
+    const un = events.onSetup(setProgress);
+    return () => {
+      un.then((f) => f());
+    };
   }, []);
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
@@ -31,17 +49,21 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
 
   const update = async () => {
     setUpdating(true);
-    setUpdateMsg("");
+    setProgress(null);
+    setUpdateError("");
     try {
-      const out = await api.updateYtdlp();
-      setUpdateMsg(out.split("\n").slice(-3).join("\n"));
-      setVersion(await api.ytdlpVersion());
+      await api.updateYtdlp();
+      await check();
     } catch (e) {
-      setUpdateMsg(e === "busy" ? t.updateBusy : String(e));
+      setUpdateError(e === "busy" ? t.updateBusy : `${t.updateFailed}: ${e}`);
     } finally {
       setUpdating(false);
     }
   };
+
+  // Versions are dates (2026.12.12), so they sort as text.
+  const hasUpdate = !!latest && latest > version;
+  const percent = progress?.total ? (progress.downloaded / progress.total) * 100 : 0;
 
   const save = async () => {
     await onSave(draft);
@@ -49,7 +71,7 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
   };
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && !updating && onClose()}>
       <div className="dialog" role="dialog" aria-label={t.settings}>
         <h2>{t.settings}</h2>
 
@@ -68,7 +90,7 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
           <span>{t.defaultFolder}</span>
           <div className="folder">
             <span className="path" title={draft.defaultFolder}>
-              {draft.defaultFolder}
+              <bdi>{draft.defaultFolder}</bdi>
             </span>
             <button className="btn small" onClick={pickFolder}>
               {t.change}
@@ -131,10 +153,43 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
           <span>
             {t.ytdlpVersion}: <code>{version}</code>
           </span>
-          <button className="btn small" onClick={update} disabled={updating}>
-            {updating ? t.updating : t.updateYtdlp}
-          </button>
-          {updateMsg && <pre className="update-msg">{updateMsg}</pre>}
+          {updating ? (
+            <div className="setup-row">
+              <div className="setup-label">
+                <span>{t.updating}</span>
+                <span>
+                  {progress?.total &&
+                    `${formatBytes(progress.downloaded)} / ${formatBytes(progress.total)}`}
+                </span>
+              </div>
+              <div className="bar">
+                <div className="bar-fill" style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+          ) : (
+            <div className="update-row">
+              <span>
+                {latest === null
+                  ? t.checkingUpdate
+                  : latest === ""
+                    ? t.checkFailed
+                    : hasUpdate
+                      ? t.updateAvailable(latest)
+                      : t.upToDate}
+              </span>
+              {hasUpdate && (
+                <button className="btn small primary" onClick={update}>
+                  {t.updateYtdlp}
+                </button>
+              )}
+              {latest === "" && (
+                <button className="btn small" onClick={check}>
+                  {t.setupRetry}
+                </button>
+              )}
+            </div>
+          )}
+          {updateError && <p className="error">{updateError}</p>}
         </div>
 
         <p className="credits">
@@ -145,10 +200,10 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
         </p>
 
         <div className="dialog-actions">
-          <button className="btn ghost" onClick={onClose}>
+          <button className="btn ghost" onClick={onClose} disabled={updating}>
             {t.close}
           </button>
-          <button className="btn primary" onClick={save}>
+          <button className="btn primary" onClick={save} disabled={updating}>
             {t.save}
           </button>
         </div>

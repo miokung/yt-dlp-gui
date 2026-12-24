@@ -28,12 +28,14 @@ const FILE_NAME: &str = "%(file_title&{} |).150B%(file_id)s.%(ext)s";
 
 /// Arguments for downloading one video.
 ///
+/// * `small_file` - prefer AV1, then VP9, over H.264. Ignored for MP3.
 /// * `sub_langs` - `Some("th,en")` to download and embed subtitles, `None` to skip them.
 /// * `path_file` - yt-dlp appends the final file path to this file when it is done.
 pub fn download_args(
     url: &str,
     folder: &str,
     preset: Preset,
+    small_file: bool,
     sub_langs: Option<&str>,
     ffmpeg_dir: &Path,
     path_file: &Path,
@@ -86,13 +88,20 @@ pub fn download_args(
     // `res:N` means "the highest resolution up to N", so a 4K preset on a 1080p
     // video downloads 1080p. Above 1080p sites only have VP9 or AV1.
     const COMPAT: &str = "vcodec:h264,acodec:aac,ext:mp4:m4a";
+    // yt-dlp ranks AV1 over VP9 over H.265 over H.264, so this takes the smallest a
+    // site has. AAC still comes first: Opus in mp4 is what fails most often.
+    // SDR first, because an HDR AV1 stream can be larger than the H.264 one.
+    const SMALL: &str = "hdr:sdr,vcodec:av1,acodec:aac,ext:mp4:m4a";
+    let codecs = if small_file { SMALL } else { COMPAT };
     let sort = match preset {
+        // AV1 and VP9 reach the full resolution, so here "best" can ask for it first.
+        Preset::Best if small_file => Some(format!("res,{SMALL}")),
         Preset::Best => Some(COMPAT.to_string()),
-        Preset::P4320 => Some(format!("res:4320,{COMPAT}")),
-        Preset::P2160 => Some(format!("res:2160,{COMPAT}")),
-        Preset::P1440 => Some(format!("res:1440,{COMPAT}")),
-        Preset::P1080 => Some(format!("res:1080,{COMPAT}")),
-        Preset::P720 => Some(format!("res:720,{COMPAT}")),
+        Preset::P4320 => Some(format!("res:4320,{codecs}")),
+        Preset::P2160 => Some(format!("res:2160,{codecs}")),
+        Preset::P1440 => Some(format!("res:1440,{codecs}")),
+        Preset::P1080 => Some(format!("res:1080,{codecs}")),
+        Preset::P720 => Some(format!("res:720,{codecs}")),
         Preset::Mp3 => None,
     };
     match &sort {
@@ -134,10 +143,15 @@ mod tests {
     use std::path::PathBuf;
 
     fn args(preset: Preset, subs: Option<&str>) -> Vec<String> {
+        args_with(preset, false, subs)
+    }
+
+    fn args_with(preset: Preset, small_file: bool, subs: Option<&str>) -> Vec<String> {
         download_args(
             "https://example.com/v",
             "C:\\Downloads",
             preset,
+            small_file,
             subs,
             &PathBuf::from("C:\\bin"),
             &PathBuf::from("C:\\tmp\\a.path"),
@@ -177,6 +191,15 @@ mod tests {
         let mp3 = args(Preset::Mp3, None);
         assert!(mp3.contains(&"-x".to_string()));
         assert!(has_pair(&mp3, "--audio-format", "mp3"));
+    }
+
+    #[test]
+    fn small_files_prefer_av1_at_the_same_resolution() {
+        let small = |p| args_with(p, true, None);
+        assert!(has_pair(&small(Preset::P1080), "-S", "res:1080,hdr:sdr,vcodec:av1,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&small(Preset::Best), "-S", "res,hdr:sdr,vcodec:av1,acodec:aac,ext:mp4:m4a"));
+        assert!(has_pair(&small(Preset::P1080), "--merge-output-format", "mp4"));
+        assert_eq!(small(Preset::Mp3), args(Preset::Mp3, None));
     }
 
     #[test]

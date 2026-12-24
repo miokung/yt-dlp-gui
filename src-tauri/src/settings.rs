@@ -26,6 +26,8 @@ pub struct Settings {
     pub default_folder: String,
     /// Last preset picked in the UI.
     pub preset: Preset,
+    /// Prefer AV1 or VP9 over H.264 for new items.
+    pub small_files: bool,
     /// Download and embed subtitles for new items.
     pub subtitles: bool,
     /// Comma separated subtitle languages passed to `--sub-langs`.
@@ -44,6 +46,7 @@ impl Default for Settings {
             language: "th".into(),
             default_folder: String::new(),
             preset: Preset::Best,
+            small_files: false,
             subtitles: false,
             sub_langs: "th,en".into(),
             max_concurrent: 1,

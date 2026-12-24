@@ -16,15 +16,25 @@ interface Props {
   onTextChange: (text: string) => void;
   folder: string;
   preset: Preset;
-  onAdd: (folder: string, preset: Preset) => void;
+  smallFiles: boolean;
+  onAdd: (folder: string, preset: Preset, smallFiles: boolean) => void;
 }
 
-export default function UrlInput({ text, onTextChange, folder, preset, onAdd }: Props) {
+export default function UrlInput({
+  text,
+  onTextChange,
+  folder,
+  preset,
+  smallFiles,
+  onAdd,
+}: Props) {
   const t = useT();
   const [dir, setDir] = useState(folder);
   const [quality, setQuality] = useState<Preset>(preset);
+  const [small, setSmall] = useState(smallFiles);
   useEffect(() => setDir(folder), [folder]);
   useEffect(() => setQuality(preset), [preset]);
+  useEffect(() => setSmall(smallFiles), [smallFiles]);
 
   const count = extractUrls(text).length;
 
@@ -59,14 +69,14 @@ export default function UrlInput({ text, onTextChange, folder, preset, onAdd }: 
         placeholder={t.urlPlaceholder}
         rows={3}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && count > 0) onAdd(dir, quality);
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && count > 0) onAdd(dir, quality, small);
         }}
       />
       <div className="input-row">
         <div className="folder">
           <span className="label">{t.saveTo}</span>
           <span className="path" title={dir}>
-            {dir}
+            <bdi>{dir}</bdi>
           </span>
           <button className="btn small" onClick={pickFolder}>
             {t.change}
@@ -82,15 +92,27 @@ export default function UrlInput({ text, onTextChange, folder, preset, onAdd }: 
             ))}
           </select>
         </label>
+        {quality !== "mp3" && (
+          <label className="check">
+            <input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} />
+            {t.smallFile}
+          </label>
+        )}
         <button
           className="btn primary"
           disabled={count === 0 || !dir}
-          onClick={() => onAdd(dir, quality)}
+          onClick={() => onAdd(dir, quality, small)}
         >
           {t.addToQueue}
           {count > 1 ? ` (${count})` : ""}
         </button>
       </div>
+      {small && quality !== "mp3" && (
+        <p className="codec-note">
+          {t.smallFileNote}
+          {quality === "best" && ` ${t.smallFileBest}`}
+        </p>
+      )}
       {gbPerHour != null && (
         <p className={low ? "size-note low" : "size-note"} role={low ? "alert" : undefined}>
           {"⚠ "}

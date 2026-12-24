@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { api } from "../lib/api";
 import { formatBytes, formatEta, formatSpeed } from "../lib/format";
 import type { Item } from "../lib/types";
+import Icon from "./Icon";
 
 export default function QueueItem({ item }: { item: Item }) {
   const t = useT();
@@ -44,7 +45,7 @@ export default function QueueItem({ item }: { item: Item }) {
       className={`queue-item status-${item.status}${isDragging ? " dragging" : ""}`}
     >
       <button className="handle" title={t.dragToReorder} {...attributes} {...listeners}>
-        ⋮⋮
+        <Icon name="grip" />
       </button>
       <div className="thumb">
         {item.thumbnail ? <img src={item.thumbnail} alt="" loading="lazy" /> : <span>🎬</span>}
@@ -55,6 +56,7 @@ export default function QueueItem({ item }: { item: Item }) {
         </div>
         <div className="meta">
           <span className="badge">{t.presets[item.preset]}</span>
+          {item.smallFile && item.preset !== "mp3" && <span className="badge">AV1/VP9</span>}
           {item.subtitles && item.preset !== "mp3" && <span className="badge">CC</span>}
           <span>{details.join(" · ")}</span>
         </div>
@@ -72,21 +74,21 @@ export default function QueueItem({ item }: { item: Item }) {
       <div className="actions">
         {canStart && (
           <button className="icon-btn" title={t.start} onClick={() => api.start([item.id])}>
-            ▶
+            <Icon name="play" />
           </button>
         )}
         {canPause && (
           <button className="icon-btn" title={t.pause} onClick={() => api.pause([item.id])}>
-            ⏸
+            <Icon name="pause" />
           </button>
         )}
         {item.status === "done" && (
           <button className="icon-btn" title={t.openFolder} onClick={openLocation}>
-            📂
+            <Icon name="folder" />
           </button>
         )}
         <button className="icon-btn danger" title={t.remove} onClick={() => api.remove([item.id])}>
-          ✕
+          <Icon name="close" />
         </button>
       </div>
     </li>

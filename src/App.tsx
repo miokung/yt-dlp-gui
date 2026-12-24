@@ -4,6 +4,7 @@ import { api, events } from "./lib/api";
 import { extractUrls } from "./lib/format";
 import type { Item, Preset, Settings } from "./lib/types";
 import { dictionaries, LangContext } from "./i18n";
+import Icon from "./components/Icon";
 import UrlInput from "./components/UrlInput";
 import QueueList from "./components/QueueList";
 import SettingsDialog from "./components/SettingsDialog";
@@ -64,11 +65,11 @@ export default function App() {
   }, [settings?.watchClipboard]);
 
   const add = useCallback(
-    async (folder: string, preset: Preset) => {
+    async (folder: string, preset: Preset, smallFiles: boolean) => {
       const urls = extractUrls(urlText);
       if (urls.length === 0 || !settings) return;
-      await api.addUrls(urls, folder, preset);
-      setSettings({ ...settings, defaultFolder: folder, preset });
+      await api.addUrls(urls, folder, preset, smallFiles);
+      setSettings({ ...settings, defaultFolder: folder, preset, smallFiles });
       setUrlText("");
     },
     [urlText, settings],
@@ -97,7 +98,7 @@ export default function App() {
               {settings.language === "th" ? "EN" : "ไทย"}
             </button>
             <button className="btn ghost" onClick={() => setShowSettings(true)}>
-              ⚙ {t.settings}
+              <Icon name="gear" /> {t.settings}
             </button>
           </div>
         </header>
@@ -107,6 +108,7 @@ export default function App() {
           onTextChange={setUrlText}
           folder={settings.defaultFolder}
           preset={settings.preset}
+          smallFiles={settings.smallFiles}
           onAdd={add}
         />
 

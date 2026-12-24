@@ -93,6 +93,7 @@ async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
         &job.url,
         &job.folder,
         job.preset,
+        job.small_file,
         job.sub_langs.as_deref(),
         &core.paths.bin,
         &path_file,
