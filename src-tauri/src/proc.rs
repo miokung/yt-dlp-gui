@@ -12,6 +12,9 @@ pub fn command(program: &Path) -> tokio::process::Command {
     let mut c = tokio::process::Command::new(program);
     #[cfg(windows)]
     c.creation_flags(CREATE_NO_WINDOW);
+    // Own process group, so `kill_tree` can reach yt-dlp's children too.
+    #[cfg(unix)]
+    c.process_group(0);
     c.env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1")
         .stdin(Stdio::null())
@@ -94,9 +97,18 @@ pub fn kill_tree(pid: u32) {
     }
     #[cfg(not(windows))]
     {
-        let _ = std::process::Command::new("kill")
-            .args(["-9", &pid.to_string()])
-            .status();
+        // A negative pid signals the whole group that `command` created.
+        let signal = |sig| unsafe { libc::kill(-(pid as i32), sig) == 0 };
+        // Ask first: yt-dlp unpacks itself into a temp folder of about 70 MB
+        // and only removes it when it can exit by itself.
+        signal(libc::SIGTERM);
+        for _ in 0..40 {
+            if !signal(0) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        signal(libc::SIGKILL);
     }
 }
 
@@ -122,8 +134,11 @@ pub fn free_space(path: &Path) -> Option<u64> {
     }
     #[cfg(not(windows))]
     {
-        let _ = dir;
-        None
+        use std::os::unix::ffi::OsStrExt;
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
+        let ok = unsafe { libc::statfs(path.as_ptr(), &mut stat) };
+        (ok == 0).then_some(stat.f_bavail as u64 * stat.f_bsize as u64)
     }
 }
 
@@ -137,5 +152,25 @@ mod tests {
         assert!(free_space(&tmp).is_some_and(|n| n > 0));
         assert!(free_space(&tmp.join("no-such-folder-yet").join("deeper")).is_some());
         assert!(free_space(Path::new("")).is_none());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn kill_tree_stops_grandchildren() {
+        use tokio::io::AsyncReadExt;
+        // The shell plays yt-dlp and `sleep` plays ffmpeg. Both hold stdout open,
+        // so it reaches end of file only when both are gone.
+        let mut child = command(Path::new("/bin/sh"))
+            .args(["-c", "sleep 30 & echo ready; wait"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdout = child.stdout.take().unwrap();
+        let mut ready = [0u8; 6];
+        stdout.read_exact(&mut ready).await.unwrap();
+        kill_tree(child.id().unwrap());
+        let mut rest = Vec::new();
+        let eof = stdout.read_to_end(&mut rest);
+        assert!(tokio::time::timeout(std::time::Duration::from_secs(5), eof).await.is_ok());
     }
 }

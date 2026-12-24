@@ -51,6 +51,7 @@ pub fn run() {
             commands::save_settings,
             commands::install_binaries,
             commands::ytdlp_version,
+            commands::latest_ytdlp,
             commands::update_ytdlp,
             commands::open_folder,
             commands::reveal_file,

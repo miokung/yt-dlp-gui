@@ -16,6 +16,7 @@ import {
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 import type { Item } from "../lib/types";
+import Icon from "./Icon";
 import QueueItem from "./QueueItem";
 
 interface Props {
@@ -50,10 +51,10 @@ export default function QueueList({ items, onItemsChange }: Props) {
     <section className="card queue-card">
       <div className="toolbar">
         <button className="btn" disabled={!hasStartable} onClick={() => api.startAll()}>
-          ▶ {t.startAll}
+          <Icon name="play" /> {t.startAll}
         </button>
         <button className="btn" disabled={!hasActive} onClick={() => api.pauseAll()}>
-          ⏸ {t.pauseAll}
+          <Icon name="pause" /> {t.pauseAll}
         </button>
         <button className="btn ghost" disabled={!hasDone} onClick={() => api.clearFinished()}>
           {t.clearFinished}

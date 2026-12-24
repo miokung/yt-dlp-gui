@@ -35,7 +35,9 @@ async fn fetch(core: &Core, url: &str) -> Result<Vec<Entry>, String> {
     let child = cmd.spawn().map_err(|e| format!("Cannot start yt-dlp: {e}"))?;
     proc::tie_to_app(&child);
     let pid = child.id();
-    let output = match tokio::time::timeout(FETCH_TIMEOUT, child.wait_with_output()).await {
+    // Borrowed by the timeout, so the child is not dropped (and killed) before `kill`.
+    let mut output = std::pin::pin!(child.wait_with_output());
+    let output = match tokio::time::timeout(FETCH_TIMEOUT, &mut output).await {
         Ok(result) => result.map_err(|e| e.to_string())?,
         Err(_) => {
             // kill_on_drop only stops the launcher, so kill the whole tree.
@@ -93,6 +95,7 @@ async fn download(core: &Arc<Core>, job: &Job) -> Outcome {
         &job.url,
         &job.folder,
         job.preset,
+        job.small_file,
         job.sub_langs.as_deref(),
         &core.paths.bin,
         &path_file,

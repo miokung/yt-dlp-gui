@@ -35,8 +35,9 @@ pub async fn add_urls(
     urls: Vec<String>,
     folder: String,
     preset: Preset,
+    small_files: bool,
 ) -> Result<(), String> {
-    core.inner().add_urls(urls, folder, preset);
+    core.inner().add_urls(urls, folder, preset, small_files);
     Ok(())
 }
 
@@ -102,22 +103,18 @@ pub async fn ytdlp_version(core: CoreState<'_>) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// Runs `yt-dlp -U`. Refuses while downloads run because Windows locks the exe.
+/// The newest yt-dlp version available for download.
 #[tauri::command]
-pub async fn update_ytdlp(core: CoreState<'_>) -> Result<String, String> {
-    let update = core.inner().begin_update()?;
-    let result = proc::command(&core.paths.ytdlp())
-        .args(["--ignore-config", "-U"])
-        .output()
-        .await;
-    drop(update);
-    let out = result.map_err(|e| e.to_string())?;
-    let text = format!(
-        "{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    Ok(text.trim().to_string())
+pub async fn latest_ytdlp() -> Result<String, String> {
+    binaries::latest_ytdlp().await
+}
+
+/// Replaces yt-dlp with the newest version and reports `setup-progress` events.
+/// Refuses while downloads run because Windows locks the exe.
+#[tauri::command]
+pub async fn update_ytdlp(core: CoreState<'_>) -> Result<(), String> {
+    let _update = core.inner().begin_update()?;
+    binaries::install_ytdlp(core.inner()).await
 }
 
 #[tauri::command]

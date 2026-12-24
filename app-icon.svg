@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff5a5f"/>
-      <stop offset="1" stop-color="#d6246e"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fb4a7e"/>
+      <stop offset="1" stop-color="#cf1452"/>
     </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
-  <path d="M512 232v400" stroke="#fff" stroke-width="96" stroke-linecap="round"/>
-  <path d="M340 470l172 172 172-172" fill="none" stroke="#fff" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M300 792h424" stroke="#fff" stroke-width="96" stroke-linecap="round"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <!-- Drawn on Apple's 1024 icon grid: 192 clear on all four sides, frame corners on the outer circle (r 408). -->
+  <g transform="translate(100 100) scale(.8046875)">
+    <path d="M336 604H299.5A71.5 71.5 0 0 1 228 532.5V299.5A71.5 71.5 0 0 1 299.5 228H724.5A71.5 71.5 0 0 1 796 299.5V532.5A71.5 71.5 0 0 1 724.5 604H688" fill="none" stroke="#fff" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M479 326v116l100-58z" fill="#fff" stroke="#fff" stroke-width="40" stroke-linejoin="round"/>
+    <path d="M512 544v252M412 696l100 100 100-100" fill="none" stroke="#fff" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

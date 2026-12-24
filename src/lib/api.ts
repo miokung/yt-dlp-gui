@@ -11,8 +11,8 @@ import type {
 
 export const api = {
   snapshot: () => invoke<Snapshot>("get_snapshot"),
-  addUrls: (urls: string[], folder: string, preset: Preset) =>
-    invoke<void>("add_urls", { urls, folder, preset }),
+  addUrls: (urls: string[], folder: string, preset: Preset, smallFiles: boolean) =>
+    invoke<void>("add_urls", { urls, folder, preset, smallFiles }),
   remove: (ids: string[]) => invoke<void>("remove_items", { ids }),
   clearFinished: () => invoke<void>("clear_finished"),
   reorder: (ids: string[]) => invoke<void>("reorder", { ids }),
@@ -24,7 +24,8 @@ export const api = {
     invoke<Settings>("save_settings", { settings }),
   installBinaries: () => invoke<void>("install_binaries"),
   ytdlpVersion: () => invoke<string>("ytdlp_version"),
-  updateYtdlp: () => invoke<string>("update_ytdlp"),
+  latestYtdlp: () => invoke<string>("latest_ytdlp"),
+  updateYtdlp: () => invoke<void>("update_ytdlp"),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
   freeSpace: (path: string) => invoke<number | null>("free_space", { path }),

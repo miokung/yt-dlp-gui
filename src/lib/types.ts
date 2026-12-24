@@ -17,6 +17,7 @@ export interface Item {
   thumbnail: string | null;
   folder: string;
   preset: Preset;
+  smallFile: boolean;
   subtitles: boolean;
   status: Status;
   percent: number | null;
@@ -38,6 +39,7 @@ export interface Settings {
   language: "th" | "en";
   defaultFolder: string;
   preset: Preset;
+  smallFiles: boolean;
   subtitles: boolean;
   subLangs: string;
   maxConcurrent: number;

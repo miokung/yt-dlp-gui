@@ -6,13 +6,13 @@
 ## ภาพรวม
 
 ```
-React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ──spawn──▶  yt-dlp.exe ──▶ ffmpeg.exe
+React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ──spawn──▶  yt-dlp ──▶ ffmpeg
         ▲                                        │
         └────────── events: queue-updated, item-progress, setup-progress
 ```
 
 - Rust เป็นเจ้าของสถานะคิวทั้งหมด UI แค่ส่งคำสั่งและวาดตาม event
-- แอพไม่ได้แก้หรือรวมโค้ด yt-dlp แต่เรียก `yt-dlp.exe` เป็นโปรแกรมแยก แล้วอ่าน progress จาก stdout
+- แอพไม่ได้แก้หรือรวมโค้ด yt-dlp แต่เรียก yt-dlp เป็นโปรแกรมแยก แล้วอ่าน progress จาก stdout
 
 ## เครื่องมือ build
 
@@ -21,6 +21,7 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 | Rust (stable, MSVC) | 1.100 ขึ้นไป (`rust-version` ใน `Cargo.toml`) | คอมไพล์ backend |
 | Rust edition | 2021 | |
 | Visual Studio 2022 Build Tools (C++) | — | linker ของ Rust บน Windows |
+| Xcode | 26 ขึ้นไป | linker บน macOS และ `actool` แปลง `icons/icon.icon` เป็น icon แบบ light/dark |
 | Node.js | 26 (รุ่นที่ใช้ build จริง) | build หน้าจอ |
 | Tauri CLI (`@tauri-apps/cli`) | 2.13 | build แอพและตัวติดตั้ง |
 | NSIS | มากับ Tauri CLI | สร้างตัวติดตั้ง `setup.exe` (per-machine, x64) |
@@ -38,12 +39,15 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 | `tauri-plugin-clipboard-manager` | 2.5.0 | อ่านลิงก์จาก clipboard ตอนหน้าต่างได้ focus |
 | `tauri-plugin-opener` | 2.7.3 | เปิดโฟลเดอร์ / ไฟล์ / ลิงก์ |
 | `tokio` | 1.54.1 | async runtime, รัน yt-dlp เป็น child process, timer |
-| `reqwest` (rustls) | 0.12.28 | ดาวน์โหลด yt-dlp และ FFmpeg ตอนเปิดครั้งแรก |
+| `reqwest` (rustls) | 0.12.28 | ดาวน์โหลด yt-dlp และ FFmpeg ตอนเปิดครั้งแรก และอัปเดต yt-dlp |
 | `futures-util` | 0.3.34 | อ่าน response ทีละ chunk |
-| `zip` (deflate) | 2.6.1 | แตก `ffmpeg.exe` / `ffprobe.exe` จาก zip |
+| `sha2` | 0.10.9 | เทียบ SHA-256 ของ yt-dlp (และ FFmpeg บน macOS) หลังโหลด |
+| `zip` (deflate) | 2.6.1 | Windows: แตก `ffmpeg.exe` / `ffprobe.exe` จาก zip |
+| `flate2` | 1.1.11 | macOS: แตก `ffmpeg` / `ffprobe` จาก gz |
 | `serde`, `serde_json` | 1.0 | อ่าน/เขียน `queue.json`, `settings.json`, อ่าน JSON จาก yt-dlp |
 | `uuid` | 1.29.3 | id ของแต่ละรายการในคิว |
-| `windows-sys` | 0.59.0 | Job Object ให้ yt-dlp/ffmpeg ปิดตามเมื่อแอพปิดหรือ crash |
+| `windows-sys` | 0.59.0 | Windows: Job Object ให้ yt-dlp/ffmpeg ปิดตามเมื่อแอพปิดหรือ crash |
+| `libc` | 0.2.191 | macOS: ปิด yt-dlp/ffmpeg ทั้ง process group, อ่านพื้นที่ว่างในดิสก์ |
 
 ## Frontend — npm packages
 
@@ -63,11 +67,12 @@ React UI (TypeScript, Vite)  ──invoke──▶  Rust backend (Tauri 2)  ─�
 
 | โปรแกรม | มาจาก | หมายเหตุ |
 |---|---|---|
-| `yt-dlp.exe` | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) releases | ตัวโหลดวิดีโอจริง อัปเดตจากในแอพได้ (`yt-dlp -U`) |
-| `ffmpeg.exe`, `ffprobe.exe` | [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) `win64-gpl` | รวมภาพ/เสียง, แปลง MP3, ฝัง subtitle |
+| `yt-dlp.exe` / `yt-dlp_macos` | [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) releases | ตัวโหลดวิดีโอจริง หน้าตั้งค่าเช็คเวอร์ชันใหม่และอัปเดตให้ได้ |
+| `ffmpeg.exe`, `ffprobe.exe` | [yt-dlp/FFmpeg-Builds](https://github.com/yt-dlp/FFmpeg-Builds) `win64-gpl` | Windows: รวมภาพ/เสียง, แปลง MP3, ฝัง subtitle |
+| `ffmpeg`, `ffprobe` | [eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) `b6.1.1` | macOS: หน้าที่เดียวกัน ล็อกรุ่นและ SHA-256 ไว้ใน `binaries.rs` เพราะ yt-dlp/FFmpeg-Builds ไม่มี build ของ macOS |
 | Microsoft Edge WebView2 Runtime | Windows | แสดงหน้าจอ (Windows 11 มีมาให้) |
 
-- แบบติดตั้ง: แอพโหลด yt-dlp และ FFmpeg ลง `%APPDATA%\io.github.ytdlpgui\bin` ตอนเปิดครั้งแรก
+- แบบติดตั้ง: แอพโหลด yt-dlp และ FFmpeg ลง `%APPDATA%\io.github.ytdlpgui\bin` (Windows) หรือ `~/Library/Application Support/io.github.ytdlpgui/bin` (macOS) ตอนเปิดครั้งแรก
 - แบบ portable: แนบมาใน `data\bin` แล้ว
 
 ## ของจาก Rust 1.100 ที่ใช้

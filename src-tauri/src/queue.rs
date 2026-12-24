@@ -53,6 +53,8 @@ pub struct Item {
     pub folder: String,
     pub preset: Preset,
     #[serde(default)]
+    pub small_file: bool,
+    #[serde(default)]
     pub subtitles: bool,
     pub status: Status,
     #[serde(default)]
@@ -74,7 +76,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(url: String, folder: String, preset: Preset, subtitles: bool) -> Self {
+    fn new(url: String, folder: String, preset: Preset, small_file: bool, subtitles: bool) -> Self {
         Self {
             id: new_id(),
             url,
@@ -82,6 +84,7 @@ impl Item {
             thumbnail: None,
             folder,
             preset,
+            small_file,
             subtitles,
             status: Status::Fetching,
             percent: None,
@@ -147,6 +150,7 @@ pub struct Job {
     pub url: String,
     pub folder: String,
     pub preset: Preset,
+    pub small_file: bool,
     pub sub_langs: Option<String>,
     pub cancelled: Arc<AtomicBool>,
 }
@@ -167,11 +171,13 @@ struct Inner {
     settings: Settings,
     running: HashMap<String, Running>,
     fetching: HashSet<String>,
-    /// `yt-dlp -U` is replacing the exe; start nothing until it finishes.
+    /// An update is replacing the yt-dlp exe; start nothing until it finishes.
     updating: bool,
+    /// The app is closing; start nothing more.
+    closing: bool,
 }
 
-/// Held while `yt-dlp -U` runs; see [`Core::begin_update`].
+/// Held while yt-dlp is being updated; see [`Core::begin_update`].
 pub type UpdateGuard = DropGuard<Arc<Core>, fn(Arc<Core>)>;
 
 /// How many metadata lookups may run at once.
@@ -247,6 +253,7 @@ impl Core {
                 running: HashMap::new(),
                 fetching: HashSet::new(),
                 updating: false,
+                closing: false,
             }),
         }))
     }
@@ -269,7 +276,7 @@ impl Core {
         self.paths.ytdlp().is_file() && self.paths.ffmpeg().is_file() && self.paths.ffprobe().is_file()
     }
 
-    /// Block new processes while `yt-dlp -U` replaces the exe.
+    /// Block new processes while an update replaces the yt-dlp exe.
     /// Refuses while anything is downloading or fetching, because Windows locks the exe.
     /// Dropping the returned guard ends the update, even on an early return,
     /// panic or cancelled command, so the queue can never stay blocked.
@@ -323,19 +330,31 @@ impl Core {
         settings
     }
 
-    pub fn add_urls(self: &Arc<Self>, urls: Vec<String>, folder: String, preset: Preset) {
+    pub fn add_urls(
+        self: &Arc<Self>,
+        urls: Vec<String>,
+        folder: String,
+        preset: Preset,
+        small_files: bool,
+    ) {
         {
             let mut g = self.lock();
-            // Remember the last folder and preset for next time.
+            // Remember the last choices for next time.
             g.settings.default_folder = folder.clone();
             g.settings.preset = preset;
+            g.settings.small_files = small_files;
             let _ = write_json(&self.paths.settings_file, &g.settings);
             let subtitles = g.settings.subtitles;
             for url in urls {
                 let url = url.trim();
                 if !url.is_empty() {
-                    g.items
-                        .push(Item::new(url.to_string(), folder.clone(), preset, subtitles));
+                    g.items.push(Item::new(
+                        url.to_string(),
+                        folder.clone(),
+                        preset,
+                        small_files,
+                        subtitles,
+                    ));
                 }
             }
             self.commit(&g);
@@ -350,7 +369,7 @@ impl Core {
         }
         let todo: Vec<(String, String)> = {
             let mut g = self.lock();
-            if g.updating {
+            if g.updating || g.closing {
                 return;
             }
             let todo: Vec<(String, String)> = g
@@ -422,7 +441,7 @@ impl Core {
         }
         let jobs = {
             let mut g = self.lock();
-            if g.updating {
+            if g.updating || g.closing {
                 return;
             }
             let max = g.settings.max_concurrent.clamp(1, 3) as usize;
@@ -462,6 +481,7 @@ impl Core {
                     url: it.url.clone(),
                     folder: it.folder.clone(),
                     preset: it.preset,
+                    small_file: it.small_file,
                     sub_langs: it.subtitles.then(|| sub_langs.clone()),
                     cancelled,
                 });
@@ -733,7 +753,8 @@ impl Core {
     /// Stop every running process when the app exits. Interrupted items resume on next launch.
     pub fn shutdown(&self) {
         let pids: Vec<u32> = {
-            let g = self.lock();
+            let mut g = self.lock();
+            g.closing = true;
             let _ = write_json(&self.paths.queue_file, &g.items);
             g.running
                 .values()
@@ -744,5 +765,19 @@ impl Core {
         for pid in pids {
             proc::kill_tree(pid);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_from_before_small_files_still_load() {
+        let item = r#"{"id":"a","url":"u","folder":"f","preset":"p1080","status":"paused"}"#;
+        assert!(!serde_json::from_str::<Item>(item).unwrap().small_file);
+        let settings: Settings = serde_json::from_str(r#"{"language":"en","preset":"p720"}"#).unwrap();
+        assert!(!settings.small_files);
+        assert!(settings.preset == Preset::P720);
     }
 }
